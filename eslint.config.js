@@ -5,7 +5,14 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'public/mockServiceWorker.js'] },
+  {
+    ignores: [
+      'dist',
+      'public/mockServiceWorker.js',
+      'backend/.venv',
+      'backend/htmlcov',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -21,7 +28,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['vite.config.ts', 'playwright.config.ts'],
+    files: ['vite.config.ts', 'playwright.config.ts', 'backend/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
 )

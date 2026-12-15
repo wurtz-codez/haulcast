@@ -2,7 +2,7 @@
 
 A driver planning a trip needs to know what conditions to expect **when the truck reaches each stretch of road**. This React and Django project will compare three routes using forecast weather, departure time, load weight and travel duration.
 
-**Status — frontend demo.** You can search for cities and plan a trip using mock routes and forecasts. The workflow below describes the intended full app. See [FRONTEND.md](./FRONTEND.md) for the frontend API contract.
+**Status — frontend and Django fixture API.** You can search for cities and plan a trip using mock routes and forecasts. The workflow below describes the intended full app. See [FRONTEND.md](./FRONTEND.md) for the frontend API contract.
 
 ## Driver workflow
 
@@ -73,7 +73,7 @@ The demo centerlines were captured from OSRM using OpenStreetMap road data and s
 
 Set `VITE_USE_MOCKS=false` and point `VITE_API_BASE_URL` at the Django API root ending in `/api/v1` when that service is available. Run `npm run lint`, `npm run typecheck`, `npm run test:run`, `npm run format:check` and `npm run build` to verify changes.
 
-Keep the two Markdown files together at the repository root. Plan for a `frontend/` Vite app and a `backend/` Django project with provider adapters, calculation services and tests.
+The Vite app lives at the repository root. See [backend/README.md](./backend/README.md) for Django setup and fixture API verification.
 
 - Prepare Node.js and npm for the client, Python and a virtual environment for Django, and Redis for the proposed cache.
 - Document selected providers, locked dependency versions and environment variables in the repository. Keep private keys in backend environment variables. Provide a sanitized `.env.example`.
