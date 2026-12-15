@@ -28,7 +28,7 @@ Django reads `backend/.env` when present. Process variables take precedence.
 | `DJANGO_SECRET_KEY`           | Development fallback is local-only. Production requires a nonempty secret supplied by the environment.                                                      |
 | `DJANGO_ALLOWED_HOSTS`        | Comma-separated hostnames. Production requires explicit entries.                                                                                            |
 | `DJANGO_CORS_ALLOWED_ORIGINS` | Comma-separated origins including scheme and port. Development defaults to port 5173 on localhost and 127.0.0.1. Production defaults to an empty allowlist. |
-| `REDIS_URL`                   | Redis connection URL for snapshots. Leave empty for process-local memory. Tests always use isolated local memory.                                           |
+| `REDIS_URL`                   | Redis URL for snapshots and required shared live weather limits. Leave empty for process-local memory. Tests always use isolated local memory.              |
 | `TRIP_SNAPSHOT_TTL_SECONDS`   | Positive snapshot lifetime in seconds. Defaults to 1800.                                                                                                    |
 | `HAULCAST_USE_FIXTURES`       | Defaults to true in development. Production rejects true at startup and application endpoints return 503 until real providers are connected.                |
 
@@ -69,6 +69,8 @@ node backend/tests/smoke.mjs
 The HTTP smoke test validates real Django responses with the existing frontend Zod schemas. Set `HAULCAST_SMOKE_URL` to target another development port.
 
 ## Phase 11 integration
+
+See [provider feasibility and benchmark commands](docs/PROVIDER_FEASIBILITY.md) for Phase 11A measurements, free-tier budgets and unresolved licensing questions.
 
 Phase 11 is split into these implementation steps:
 

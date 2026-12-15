@@ -34,16 +34,21 @@ TRIP_SNAPSHOT_TTL_SECONDS = env.int("TRIP_SNAPSHOT_TTL_SECONDS", default=1800)
 if TRIP_SNAPSHOT_TTL_SECONDS < 1:
     raise ImproperlyConfigured("TRIP_SNAPSHOT_TTL_SECONDS must be positive.")
 
+WEATHER_BATCH_SIZE = 50
+WEATHER_MAX_CONCURRENCY = 3
+HEATMAP_CELL_BUDGET = 200
+FORECAST_CACHE_TTL_SECONDS = 900
+
 LOCAL_CACHE = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "haulcast"}
-redis_url = env("REDIS_URL", default="")
+REDIS_URL = env("REDIS_URL", default="")
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": redis_url,
+        "LOCATION": REDIS_URL,
         "KEY_PREFIX": "haulcast",
         "OPTIONS": {"socket_connect_timeout": 2, "socket_timeout": 2},
     }
-    if redis_url
+    if REDIS_URL
     else LOCAL_CACHE
 }
 REST_FRAMEWORK = {
