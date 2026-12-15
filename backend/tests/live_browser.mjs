@@ -85,7 +85,31 @@ try {
     page.getByRole('heading', { name: '3 routes found' }),
   ).toBeVisible()
   if (live) {
-    expect(trip.forecast_updated_at).toBeNull()
+    const weather = process.env.HAULCAST_WEATHER_PROVIDER === 'openmeteo'
+    if (weather) {
+      expect(trip.forecast_updated_at).toBeTruthy()
+      expect(trip.recommended_route_id).toBeNull()
+      for (const r of trip.routes) {
+        for (const p of r.checkpoints) {
+          expect(p.weather).toBeTruthy()
+          expect(p.risk).toBe('unknown')
+          expect(Date.parse(p.weather.forecast_time)).toEqual(
+            Math.ceil(Date.parse(p.eta_utc) / 3600000) * 3600000,
+          )
+        }
+        console.log(
+          r.id,
+          r.checkpoints.map((p) => [p.eta_utc, p.weather]),
+        )
+      }
+      for (const value of ['0', '1']) {
+        await page.locator('#weather-checkpoints').selectOption(value)
+        await expect(
+          page.getByRole('region', { name: 'Checkpoint weather' }),
+        ).toContainText('mph')
+        await page.keyboard.press('Escape')
+      }
+    } else expect(trip.forecast_updated_at).toBeNull()
     const cards = page.getByRole('button', { name: /Average risk/ })
     await cards.nth(1).click()
     await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'true')

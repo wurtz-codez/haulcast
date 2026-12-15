@@ -20,15 +20,15 @@ USAGE, ACTIVE, PAUSE = (PREFIX + name for name in ("usage", "active", "pause"))
 ADMIT = """
 local clock = redis.call('TIME')
 local now = clock[1]*1000 + math.floor(clock[2]/1000)
-local cost = tonumber(ARGV[1])
-local token = ARGV[2]
+local cost = tonumber(ARGV[4])
+local token = ARGV[5]
 local wait = redis.call('PTTL', KEYS[3])
 redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', now)
-if redis.call('ZCARD', KEYS[2]) >= tonumber(ARGV[3]) then
+if redis.call('ZCARD', KEYS[2]) >= tonumber(ARGV[6]) then
     wait = math.max(wait, 1000)
 end
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now-86400000)
-for _, window in ipairs({{60000,540}, {3600000,4500}, {86400000,9600}}) do
+for _, window in ipairs({{60000,tonumber(ARGV[1])}, {3600000,tonumber(ARGV[2])}, {86400000,tonumber(ARGV[3])}}) do
     local cutoff = '(' .. (now-window[1])
     local excess = redis.call('ZCOUNT',KEYS[1],cutoff,'+inf') + cost - window[2]
     if excess > 0 then
@@ -47,7 +47,7 @@ return 0
 
 @cache
 def _connection(url):
-    return Redis.from_url(url, socket_connect_timeout=2, socket_timeout=2)
+    return Redis.from_url(url, socket_connect_timeout=0.25, socket_timeout=0.25)
 
 
 def _redis():
@@ -58,15 +58,27 @@ def _redis():
 
 
 @contextmanager
-def weather_request(coordinates):
+def weather_request(coordinates, *, heatmap=False, weight=1):
     """Reserve after cache lookup. Each retry needs a fresh reservation."""
     if type(coordinates) is not int or not 1 <= coordinates <= settings.WEATHER_BATCH_SIZE:
         raise ValueError("Invalid weather batch size")
+    if type(weight) is not int or weight < 1:
+        raise ValueError("Invalid quota weight")
+    limits = [
+        settings.WEATHER_QUOTA_PER_MINUTE,
+        settings.WEATHER_QUOTA_PER_HOUR,
+        settings.WEATHER_QUOTA_PER_DAY,
+    ]
+    if heatmap:
+        limits = [n * 2 // 5 for n in limits]
+    cost = coordinates * weight
+    if cost > min(limits):
+        raise Throttled(wait=60)
     token = uuid4().hex
     try:
         db = _redis()
         wait = db.eval(
-            ADMIT, 3, USAGE, ACTIVE, PAUSE, coordinates, token, settings.WEATHER_MAX_CONCURRENCY
+            ADMIT, 3, USAGE, ACTIVE, PAUSE, *limits, cost, token, settings.WEATHER_MAX_CONCURRENCY
         )
         if wait:
             raise Throttled(wait=wait)

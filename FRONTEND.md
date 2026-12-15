@@ -52,7 +52,7 @@ Risk values are `low`, `moderate`, `high`, `severe`, `no-travel` and `unknown`. 
 
 ### Routing before weather assessment
 
-When `forecast_updated_at` is null, show selectable routes without forecast controls. Only the two road endpoints have checkpoints. Both carry null weather and unknown risk. A single unknown segment covers the original LineString. All mileage is unknown, known buckets are zero, average and recommendation are null and routes are ineligible for weather comparison. The heatmap returns empty cells and frames for this trip until expiration. A fixture forecast continues to carry a real timestamp.
+Live TomTom plans currently have two road endpoint checkpoints. When Open-Meteo is enabled, each endpoint can carry weather at its own ETA. Wind is instantaneous at the ETA. The forecast_time identifies the UTC end of the preceding precipitation hour. The oldest retrieval time among displayed observations becomes forecast_updated_at. When all weather is missing, forecast_updated_at is null and forecast controls are hidden. Missing observations remain null. Weather availability alone never makes a route eligible. Both endpoints keep unknown risk. A single unknown segment covers the original LineString. All mileage is unknown, known buckets are zero, average and recommendation are null and routes are ineligible for weather comparison. The heatmap returns empty cells and frames for this trip until expiration. A fixture forecast continues to carry a real timestamp.
 
 ## Corridor forecast
 

@@ -43,7 +43,9 @@ try {
     }
     const trip = tripResponseSchema.parse(JSON.parse(body))
     assert.equal(trip.recommended_route_id, null)
-    assert.equal(trip.forecast_updated_at, null)
+    const weather = process.env.HAULCAST_WEATHER_PROVIDER === 'openmeteo'
+    if (weather) assert.ok(trip.forecast_updated_at)
+    else assert.equal(trip.forecast_updated_at, null)
     assert.ok(trip.routes.length)
     assert.equal(
       new Set(trip.routes.map((r) => JSON.stringify(r.geometry))).size,
@@ -63,7 +65,11 @@ try {
         departure.getTime() + r.duration_seconds * 1000,
       )
       assert.ok(
-        r.checkpoints.every((p) => p.weather === null && p.risk === 'unknown'),
+        r.checkpoints.every(
+          (p) =>
+            (weather ? p.weather !== null : p.weather === null) &&
+            p.risk === 'unknown',
+        ),
       )
       assert.equal(r.summary.unknown_miles, r.distance_miles)
       assert.deepEqual(r.geometry, r.segments[0].geometry)

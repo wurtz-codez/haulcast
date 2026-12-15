@@ -73,7 +73,7 @@ One [Calculate Route v1](https://docs.tomtom.com/routing-api/documentation/tomto
 
 The adapter validates coordinates, contiguous legs, totals and sparse cumulative anchors. It removes consecutive duplicates, remaps progress indices, preserves provider order and drops identical paths. Convert meters using 1609.344 m/mi and add travel seconds in UTC. Interpolate between sparse anchors in a later phase. Provider no-route or map-matching responses give an empty result. Other provider failures return 503 or 429 without fixture substitution.
 
-Live routes always carry unavailable weather, endpoint-only checkpoints and null forecast_updated_at. The weather selection cannot attach fixture weather to live roads. Only the trip ID and empty heatmap envelope expire in Django cache. No provider geometry, timing or response is retained for reuse. Keep the visible TomTom credit and existing basemap attribution. Confirm account-specific display, retention and notice requirements before public use.
+Without Open-Meteo, live routes carry unavailable weather, endpoint-only checkpoints and null forecast_updated_at. The weather selection cannot attach fixture weather to live roads. Only the trip ID and empty heatmap envelope expire in Django cache. No provider geometry, timing or response is retained for reuse. Keep the visible TomTom credit and existing basemap attribution. Confirm account-specific display, retention and notice requirements before public use.
 
 Shared Django cache limits start rates to four per second, three concurrent operations and 19,500 attempts per UTC calendar month. Configure Redis across workers. Concurrent identical endpoint and departure requests receive 429. Each later submission receives a fresh route calculation. HTTPX pools connections with two-second connect, six-second read and eight-second caller deadline. A single transient retry may run within the budget. Retry-After pauses other requests. Logs contain timings, counts and sizes only.
 
@@ -84,7 +84,51 @@ node backend/tests/live_routes.mjs
 HAULCAST_ROUTING_PROVIDER=tomtom node backend/tests/live_browser.mjs
 ```
 
-These opt-in scripts use real quota. The browser uses a controlled local MapLibre style and repeats a trip after editing. Use the browser command without the provider variable for fixture routing.
+These opt-in scripts use real quota. Prefix both commands with `HAULCAST_WEATHER_PROVIDER=openmeteo` when testing with live weather. The browser uses a controlled local MapLibre style and repeats a trip after editing. Use the browser command without the provider variable for fixture routing.
+
+## Live endpoint weather
+
+For the non-commercial demonstration, start Redis on localhost and configure backend/.env alongside the existing Geoapify and TomTom keys. Restart Django. Keep MSW off.
+
+```dotenv
+HAULCAST_GEOCODING_PROVIDER=geoapify
+HAULCAST_ROUTING_PROVIDER=tomtom
+HAULCAST_WEATHER_PROVIDER=openmeteo
+REDIS_URL=redis://127.0.0.1:6379/0
+OPENMETEO_BASE_URL=https://api.open-meteo.com/v1
+WEATHER_BATCH_SIZE=50
+WEATHER_MAX_CONCURRENCY=3
+WEATHER_CACHE_TTL_SECONDS=900
+WEATHER_TIMEOUT_SECONDS=3
+WEATHER_QUOTA_PER_MINUTE=540
+WEATHER_QUOTA_PER_HOUR=4500
+WEATHER_QUOTA_PER_DAY=9000
+```
+
+The free HTTPS endpoint is allowlisted. Positive integer maxima are 50 coordinates, 3 workers, 3600 seconds of caching, 8 seconds of weather time and 599/4999/9600 quota units. Use the same Redis database across workers. Local memory cannot enforce a shared limit, so live misses require Redis. Missing admission storage yields unavailable weather. If Redis itself is unavailable for mandatory routing admission or trip storage, those operations can still return 503.
+
+From backend, run these opt-in probes. The first uses only temporary Redis keys, the second makes up to five successful cold batches (91 coordinates before retries). Use the shared quota database. The step timings are in [the provider report](docs/PROVIDER_FEASIBILITY.md).
+
+```sh
+uv run python manage.py shell -c 'from tests.redis_weather_check import check; check()'
+uv run python weather_probe.py --live
+```
+
+For the browser check, run from the repository root with Django and Vite running:
+
+```sh
+HAULCAST_ROUTING_PROVIDER=tomtom HAULCAST_WEATHER_PROVIDER=openmeteo node backend/tests/live_browser.mjs
+```
+
+Choose a departure within the forecast horizon. Select a route and use Weather checkpoints to inspect Origin and Destination. Heatmaps, checkpoint sampling, scoring and recommendations are pending. Set all three selectors to fixture for the recorded demonstration.
+
+### Internal service
+
+Call `services.weather.forecasts([(Coordinate(lat, lng), aware_eta), ...], aware_departure, deadline=absolute_monotonic_time, heatmap=False)`. Coordinate lives in services.forecast. Results include observations in request order (None for missing), series keyed by exact requested coordinate, and stats with misses, hits, request counts, quota, errors and timings. Each series retains returned grid coordinates, retrieval UTC and hourly samples. Use series.lookup for additional timestamps. Retain source and target times separately. Do not round or impute values before scoring.
+
+Requests use UTC Unix time, wind_speed_10m in mph and rain, showers and snowfall in inches. Request explicit start_hour and end_hour spanning the departure, 48 hours and later arrivals, with 52 samples when possible. Check the actual returned hours within the 16-day horizon. Wind interpolates only between valid adjacent readings. Liquid rain adds rain and showers. Snowfall is new snow depth. Both precipitation values use the preceding hour ending at or immediately after arrival. See the provider report for units and attribution.
+
+Deduplicate before batching. A versioned Redis key identifies the provider, best-match model, units, UTC retrieval day and full coordinate precision. Check actual coverage before reuse. Load, trip and route are excluded. Cache complete or partially usable series for 15 minutes, never provider failures. Per-coordinate locks expire in 12 seconds. HTTPX reuses connections across batches within a call. The weather deadline is capped by the remaining nine-second planning budget. Async cancellation stops outstanding transfers. Redis and serialization overhead can add time. Every attempt reserves quota, including a possible transient retry. Future heatmaps must set heatmap=True for the lower shared ceiling. Keep [Open-Meteo](https://open-meteo.com/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) credit visible and describe modifications.
 
 ## Endpoints
 

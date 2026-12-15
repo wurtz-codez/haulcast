@@ -109,9 +109,9 @@ Extrapolating the 50-point observation gives 33 grid requests, about 3.86 MB dec
 
 ## Shared weather budget
 
-All live weather probes use services.weather_budget.weather_request. Use the same context around each outbound batch in 11D after deduplication and forecast cache lookup. The guard counts one unit per coordinate for the tested short, single-model query. Revisit weights before changing the query. Never charge cached frames. A retry reserves a new batch. Concurrent and repeated submissions share one Redis ledger across users. Coalescing identical cache misses belongs in 11E.
+All live weather probes use services.weather_budget.weather_request. Use the same context around each outbound batch in 11D after deduplication and forecast cache lookup. The guard counts one unit per coordinate for the tested short, single-model query. Revisit weights before changing the query. Never charge cached frames. A retry reserves a new batch. Concurrent and repeated submissions share one Redis ledger across users. Phase 11D coalesces identical cache misses.
 
-Redis atomically reserves up to 50 coordinates and one of three concurrent slots. Rolling ceilings are 540/minute, 4,500/hour and 9,600/day, leaving headroom and limiting any 31 days to 297,600. A cold 502-coordinate trip uses 83.7% of the provider minute allowance and leaves 38 internal units. Admit checkpoints first and defer the independent overlay when the remaining allowance is insufficient. These limits apply per batch and do not reserve an entire trip.
+Redis atomically reserves up to 50 coordinates and one of three concurrent slots. Rolling ceilings are 540/minute, 4,500/hour and 9,000/day, leaving headroom and limiting any 31 days to 279,000. A cold 502-coordinate trip uses 83.7% of the provider minute allowance and leaves 38 internal units. Admit checkpoints first and defer the independent overlay when the remaining allowance is insufficient. These limits apply per batch and do not reserve an entire trip.
 
 A rejected reservation raises HTTP 429 with a retry delay. Provider Retry-After pauses every worker. Missing or unavailable Redis blocks live weather with 503. Slots expire after 30 seconds for crashed workers, so keep request deadlines below that. Keep quota keys persistent and protected from eviction. Redis loss or other clients sharing the same provider IP can invalidate the estimate. Fixtures use no weather quota.
 
@@ -177,3 +177,40 @@ The live adapter uses truck, fastest, traffic, departAt and maxAlternatives=2 wi
 These single observations include transfer and separate normalization timing, excluding JSON decoding from normalization. All nine lines had distinct geometry within their respective trips, endpoints near submitted locations, accurate UTC arithmetic, null weather and no recommendation. All trip and empty heatmap responses passed frontend schemas. No independent road survey or real driving-time verification.
 
 The live Chromium journey used three Geoapify calls and two additional TomTom requests (4875.0 and 6055.4 ms). It verified route selection, endpoints in view, editing and a fresh trip ID with MSW blocked and a local map style. Total TomTom usage was five requests, with no retries. Published allowance is 20,000 monthly and default routing rate is five requests per second. Shared internal limits leave headroom. Confirm the actual account and reset schedule. See [setup and reproduction](../README.md#live-truck-routing).
+
+## Phase 11D weather retrieval
+
+Rechecked 2026-12-15 using the [forecast reference](https://open-meteo.com/en/docs), [usage calculation](https://open-meteo.com/en/pricing), [multi-coordinate maintainer answer](https://github.com/open-meteo/open-meteo/issues/1295) and [free terms](https://open-meteo.com/en/terms). Free API for non-commercial use only. Retain Open-Meteo credit and CC BY 4.0 links and disclose adaptations. No paid key or subscription. HTTP query counts differ from estimated quota units. Single model and four variables over 52 hours cost approximately one unit per coordinate. Conservatively multiply by each started 336-hour block for extended ranges. Exact provider ledger and other traffic on the same IP are unknown.
+
+The adapter uses /v1/forecast with timezone=UTC, timeformat=unixtime, wind_speed_unit=mph, precipitation_unit=inch and explicit start_hour/end_hour. Normalize wind_speed_10m, rain + showers and snowfall without further imperial conversion. Accept metric equivalents using divisors 1.609344, 25.4 and 2.54 respectively. Rain describes large-scale precipitation, showers convective liquid and snowfall new snow depth. Avoid total precipitation and snow water equivalent. Missing, negative or nonfinite readings invalidate the affected observation. Check array lengths, units, response count, order and location IDs where supplied. Nearby model centers are expected. Reject gross coordinate mismatches. When IDs are absent rely on provider order for adjacent cells.
+
+### Live Redis measurements
+
+Independent batches with 52 hours each on disjoint fixture grid points. Each cold batch took one HTTP request and the repeat took zero. All 4,732 hourly samples had complete measurements. Compressed sizes are HTTP body bytes, normalized sizes are serialized in-memory series maps. Normalization includes JSON decoding. Cache read time below is warm, write time cold. These single runs are not guarantees.
+
+| Points / units | Cold ms | Warm ms | Wire bytes | Normalized bytes | Redis read / write ms | Normalize ms |
+| -------------- | ------- | ------- | ---------- | ---------------- | --------------------- | ------------ |
+| 1              | 772.93  | 0.46    | 519        | 3244             | 0.33 / 0.65           | 0.30         |
+| 5              | 662.69  | 2.41    | 1302       | 15617            | 1.92 / 3.45           | 3.02         |
+| 10             | 681.42  | 1.77    | 2066       | 31078            | 1.47 / 2.04           | 3.58         |
+| 25             | 752.39  | 4.57    | 4596       | 77478            | 3.80 / 3.64           | 4.52         |
+| 50             | 892.34  | 6.45    | 8655       | 154802           | 5.64 / 10.16          | 16.68        |
+
+### Live browser journey
+
+Geoapify Chicago to Dallas via TomTom, departure December 16 at 14:00 UTC. The origin showed 5.4 mph. December 17 arrivals at 04:01:07, 04:19:19 and 05:11:55 UTC gave approximately 8.596, 8.536 and 8.321 mph. The first two use precipitation ending 05:00, the last 06:00. All returned zero rain and snow. Nonzero conversion was tested with synthetic samples. Zod and browser checkpoint popups accepted these values. The risk remained unknown. No timeline was requested.
+
+First provider and processing timings summed to 5810.7 ms TomTom + 18.5 ms normalization + 686.5 ms weather = 6515.7 ms. Repeat was 4554.3 + 38.1 + 0.5 = 4592.9 ms. These exclude other Django, transfer and browser overhead. One two-coordinate weather call served six checkpoints. Repeat used two cached series. Total live weather usage including probes was six HTTP requests for approximately 93 units. The three-second target was met in these samples.
+
+### Synthetic scaling checks
+
+Mocked HTTP with a ten-millisecond async delay per batch, real normalization and isolated local memory. No live quota used. Peak concurrency three. All warm calls were served entirely from cache. The synthetic 502-point case exercises the general bulk path. Real heatmap admission is separately capped at 40% of each shared rolling allowance (216/min, 1800/hour, 3600/day), preserving capacity for checkpoints. A 302-point checkpoint run first would defer heatmap requests until the ledger falls below the shared overlay ceiling. No full-grid latency inferred.
+
+| Coordinates | Batches | Cold ms | Warm ms |
+| ----------- | ------- | ------- | ------- |
+| 110         | 3       | 54.0    | 11.6    |
+| 302         | 7       | 98.2    | 30.9    |
+| 200         | 4       | 61.9    | 20.7    |
+| 502         | 11      | 128.5   | 69.4    |
+
+The Redis integration probe independently exercised simultaneous admission, weighted reservations, priority, hourly/daily denial and cooldown. Forecast caching uses exact coordinates and a retrieval-day key with a coverage check and 900-second TTL. Usage keys must survive eviction and worker restarts for accurate accounting. Future heatmaps must remain separate. See [service interface and commands](../README.md#live-endpoint-weather).

@@ -65,7 +65,26 @@ export function RecommendationBanner({ result }: { result: TripResponse }) {
         <p>The provider returned fewer than three routes for this trip.</p>
       )}
       {result.warnings.map((message) => (
-        <p key={message}>{message}</p>
+        <p key={message}>
+          {message.startsWith('Weather by Open-Meteo') ? (
+            <>
+              Weather by{' '}
+              <a className="underline" href="https://open-meteo.com/">
+                Open-Meteo
+              </a>{' '}
+              ·{' '}
+              <a
+                className="underline"
+                href="https://creativecommons.org/licenses/by/4.0/"
+              >
+                CC BY 4.0
+              </a>{' '}
+              · Hourly values adapted for arrival times.
+            </>
+          ) : (
+            message
+          )}
+        </p>
       ))}
     </div>
   )

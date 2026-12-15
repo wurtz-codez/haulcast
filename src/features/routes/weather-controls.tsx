@@ -52,7 +52,7 @@ function WeatherPopup({
       'Forecast',
       weather ? date.format(new Date(weather.forecast_time)) : 'Unavailable',
     ],
-    ['Wind', weather ? `${weather.wind_mph} mph` : '—'],
+    ['Wind', weather ? `${Number(weather.wind_mph.toFixed(2))} mph` : '—'],
     ['Rain', weather ? `${weather.rain_in_hr} in/hr` : '—'],
     ['Snow', weather ? `${weather.snow_in_hr} in/hr` : '—'],
     ['Truck load', `${request.load_weight_lbs.toLocaleString('en-US')} lb`],
@@ -146,7 +146,12 @@ export const WeatherControls = memo(function WeatherControls({
           </option>
           {route.checkpoints.map((checkpoint, index) => (
             <option key={index} value={index}>
-              #{index + 1} · {Math.round(checkpoint.distance_miles)} mi ·{' '}
+              {route.checkpoints.length === 2
+                ? index
+                  ? 'Destination'
+                  : 'Origin'
+                : '#' + (index + 1)}{' '}
+              · {Math.round(checkpoint.distance_miles)} mi ·{' '}
               {checkpointRisk(checkpoint).replace('-', ' ')}
             </option>
           ))}

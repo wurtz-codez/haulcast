@@ -6,9 +6,10 @@ export default function TripMap({ trip }: { trip: PlannedTrip }) {
   return (
     <>
       <RouteLayer trip={trip} />
-      {trip.result.forecast_updated_at && (
-        <ForecastPanel key={trip.result.trip_id} trip={trip} />
-      )}
+      {trip.result.forecast_updated_at &&
+        trip.result.routes.some(
+          (r) => r.checkpoints.length > 2 || r.summary.average_risk !== null,
+        ) && <ForecastPanel key={trip.result.trip_id} trip={trip} />}
     </>
   )
 }

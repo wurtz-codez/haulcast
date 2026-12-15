@@ -50,14 +50,32 @@ HAULCAST_WEATHER_PROVIDER = env("HAULCAST_WEATHER_PROVIDER", default="")
 if (
     HAULCAST_GEOCODING_PROVIDER not in ("", "fixture", "geoapify", "disabled")
     or HAULCAST_ROUTING_PROVIDER not in ("", "fixture", "tomtom", "disabled")
-    or HAULCAST_WEATHER_PROVIDER not in ("", "fixture", "disabled")
+    or HAULCAST_WEATHER_PROVIDER not in ("", "fixture", "openmeteo", "disabled")
 ):
     raise ImproperlyConfigured("Unsupported Haulcast provider.")
 
-WEATHER_BATCH_SIZE = 50
-WEATHER_MAX_CONCURRENCY = 3
+
+def bounded_int(name, default, maximum):
+    try:
+        value = env.int(name, default=default)
+    except ValueError:
+        raise ImproperlyConfigured(f"Invalid {name}") from None
+    if not 1 <= value <= maximum:
+        raise ImproperlyConfigured(f"{name} must be between 1 and {maximum}")
+    return value
+
+
+OPENMETEO_BASE_URL = env("OPENMETEO_BASE_URL", default="https://api.open-meteo.com/v1").rstrip("/")
+if OPENMETEO_BASE_URL != "https://api.open-meteo.com/v1":
+    raise ImproperlyConfigured("Use the free Open-Meteo HTTPS endpoint.")
+WEATHER_BATCH_SIZE = bounded_int("WEATHER_BATCH_SIZE", 50, 50)
+WEATHER_MAX_CONCURRENCY = bounded_int("WEATHER_MAX_CONCURRENCY", 3, 3)
+WEATHER_CACHE_TTL_SECONDS = bounded_int("WEATHER_CACHE_TTL_SECONDS", 900, 3600)
+WEATHER_TIMEOUT_SECONDS = bounded_int("WEATHER_TIMEOUT_SECONDS", 3, 8)
+WEATHER_QUOTA_PER_MINUTE = bounded_int("WEATHER_QUOTA_PER_MINUTE", 540, 599)
+WEATHER_QUOTA_PER_HOUR = bounded_int("WEATHER_QUOTA_PER_HOUR", 4500, 4999)
+WEATHER_QUOTA_PER_DAY = bounded_int("WEATHER_QUOTA_PER_DAY", 9000, 9600)
 HEATMAP_CELL_BUDGET = 200
-FORECAST_CACHE_TTL_SECONDS = 900
 
 LOCAL_CACHE = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "haulcast"}
 REDIS_URL = env("REDIS_URL", default="")
