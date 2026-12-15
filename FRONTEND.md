@@ -41,7 +41,7 @@ Return a new immutable trip snapshot with HTTP 200. The client uses the ID as th
 
 | Object     | Fields and semantics                                                                                                                                                                        |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Trip       | `trip_id` string, `routes` array, `recommended_route_id` string or null, `explanation` string, `warnings` string array, `forecast_updated_at` timestamp                                     |
+| Trip       | `trip_id` string, `routes` array, `recommended_route_id` string or null, `explanation` string, `warnings` string array, `forecast_updated_at` timestamp or null                             |
 | Route      | `id` unique within the trip, `name` including highways, `geometry` GeoJSON LineString, `distance_miles`, `duration_seconds`, `arrival_utc`, ordered `checkpoints`, `segments` and `summary` |
 | Checkpoint | `lat`, `lng`, cumulative `distance_miles`, `eta_utc`, `weather` object or null, `risk`, `reasons` string array. Include both endpoints once.                                                |
 | Weather    | `forecast_time` timestamp, `wind_mph`, `rain_in_hr` and `snow_in_hr` in inches per hour for precipitation. Zero is a real observation.                                                      |
@@ -49,6 +49,10 @@ Return a new immutable trip snapshot with HTTP 200. The client uses the ID as th
 | Summary    | `miles_by_level` object with all five known risk keys, separate `unknown_miles`, `average_risk` number from 1 to 5 or null, `eligible` boolean, `exclusion_reasons` string array            |
 
 Risk values are `low`, `moderate`, `high`, `severe`, `no-travel` and `unknown`. Preserve No Travel where known. Mark gaps Unknown and report incomplete coverage on the segment and summary too. The server owns all classifications and eligibility. Mileage must sum to the route distance. Return zero to three alternatives, including excluded routes, and explain missing results. Supply a null recommendation when none qualify. The UI compares the named recommendation to another eligible route in response order. The response has no runner-up identifier.
+
+### Routing before weather assessment
+
+When `forecast_updated_at` is null, show selectable routes without forecast controls. Only the two road endpoints have checkpoints. Both carry null weather and unknown risk. A single unknown segment covers the original LineString. All mileage is unknown, known buckets are zero, average and recommendation are null and routes are ineligible for weather comparison. The heatmap returns empty cells and frames for this trip until expiration. A fixture forecast continues to carry a real timestamp.
 
 ## Corridor forecast
 

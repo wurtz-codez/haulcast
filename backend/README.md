@@ -50,7 +50,7 @@ GEOCODING_DAILY_LIMIT=2900
 REDIS_URL=redis://127.0.0.1:6379/0
 ```
 
-Process variables override .env. Each explicit provider overrides HAULCAST_USE_FIXTURES. Blank selections inherit fixture when that flag is true and disabled otherwise. All three support fixture and disabled. Only geocoding supports geoapify. Production rejects the fixture flag and every explicit fixture selection. The recorded trip includes weather, so both routing and weather must select fixture to plan it. The demo accepts the exact recorded and Phase 11A Geoapify Chicago and Dallas city centers in either direction. Other coordinates return no routes. Geometry remains the recorded demo road.
+Process variables override .env. Each explicit provider overrides HAULCAST_USE_FIXTURES. Blank selections inherit fixture when that flag is true and disabled otherwise. All three support fixture and disabled. Geocoding supports geoapify and routing supports tomtom. Production rejects the fixture flag and every explicit fixture selection. The recorded trip includes weather, so both routing and weather must select fixture to plan it. The demo accepts the exact recorded and Phase 11A Geoapify Chicago and Dallas city centers in either direction. Other coordinates return no routes. Geometry remains the recorded demo road.
 
 Start Redis and the development server as above. For single-process local use leave REDIS_URL empty for in-memory limits. Configure shared Redis for multiple workers. Restart Vite with `VITE_USE_MOCKS=false` and `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1`. From the repository root run the following opt-in checks with the frontend and backend running.
 
@@ -65,16 +65,37 @@ Worldwide autocomplete uses English results, 1–8 suggestions and encoded text.
 
 Cache keys separate provider, language, global scope, limit and hashed normalized query. Cache successes for one hour by default, empty results up to 60 seconds and failures never. A shared ten-second lock coalesces misses. Budget each attempt including one possible transient retry against four starts per second, four concurrent calls and 2,900 requests per 24-hour counter by default. The free plan allows five per second and 3,000 credits/day. Account for separate benchmarks and other clients using the key. Connect/read limits are two/five seconds inside an eight-second provider deadline. Respect Retry-After and report 429 for throttling or 503 for unavailability.
 
+## Live truck routing
+
+Use the preceding setup with `HAULCAST_GEOCODING_PROVIDER=geoapify`, `HAULCAST_ROUTING_PROVIDER=tomtom` and `HAULCAST_WEATHER_PROVIDER=fixture` in development. Supply TOMTOM_API_KEY in backend/.env and restart Django. Missing keys produce sanitized 503 responses. Set routing back to fixture to use the recorded corridor. Production must disable fixtures including the weather setting.
+
+One [Calculate Route v1](https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route) GET uses latitude,longitude pairs, truck mode, fastest routing, traffic, UTC departAt, maxAlternatives=2, polyline and repeated extendedRouteRepresentation for distance and travelTime. No cargo weight, dimensions, axle limits or gross weight are sent. These are generic truck routes. They cannot establish clearance or suitability for a particular vehicle. No turn instructions requested. Names default to Route A–C when road numbers are absent.
+
+The adapter validates coordinates, contiguous legs, totals and sparse cumulative anchors. It removes consecutive duplicates, remaps progress indices, preserves provider order and drops identical paths. Convert meters using 1609.344 m/mi and add travel seconds in UTC. Interpolate between sparse anchors in a later phase. Provider no-route or map-matching responses give an empty result. Other provider failures return 503 or 429 without fixture substitution.
+
+Live routes always carry unavailable weather, endpoint-only checkpoints and null forecast_updated_at. The weather selection cannot attach fixture weather to live roads. Only the trip ID and empty heatmap envelope expire in Django cache. No provider geometry, timing or response is retained for reuse. Keep the visible TomTom credit and existing basemap attribution. Confirm account-specific display, retention and notice requirements before public use.
+
+Shared Django cache limits start rates to four per second, three concurrent operations and 19,500 attempts per UTC calendar month. Configure Redis across workers. Concurrent identical endpoint and departure requests receive 429. Each later submission receives a fresh route calculation. HTTPX pools connections with two-second connect, six-second read and eight-second caller deadline. A single transient retry may run within the budget. Retry-After pauses other requests. Logs contain timings, counts and sizes only.
+
+With both development servers running and MSW disabled, run from the repository root:
+
+```sh
+node backend/tests/live_routes.mjs
+HAULCAST_ROUTING_PROVIDER=tomtom node backend/tests/live_browser.mjs
+```
+
+These opt-in scripts use real quota. The browser uses a controlled local MapLibre style and repeats a trip after editing. Use the browser command without the provider variable for fixture routing.
+
 ## Endpoints
 
-| Method and path                                      | Response                                                                                  |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `GET /api/v1/health/`                                | Process liveness as `{"status":"ok"}`                                                     |
-| `GET /api/v1/locations/search/?q=Chicago`            | Normalized Geoapify or fixture locations                                                  |
-| `POST /api/v1/trips/plan/`                           | Unique trip snapshot and routes, including an empty route array for unsupported corridors |
-| `GET /api/v1/trips/{trip_id}/heatmap/?start=0&end=6` | Inclusive frame range and stable cell ordering                                            |
-| `GET /api/schema/`                                   | OpenAPI schema                                                                            |
-| `GET /api/docs/`                                     | Swagger UI, whose assets load from a CDN                                                  |
+| Method and path                                      | Response                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------ |
+| `GET /api/v1/health/`                                | Process liveness as `{"status":"ok"}`                                    |
+| `GET /api/v1/locations/search/?q=Chicago`            | Normalized Geoapify or fixture locations                                 |
+| `POST /api/v1/trips/plan/`                           | Trip ID and available routes or an empty array for unreachable endpoints |
+| `GET /api/v1/trips/{trip_id}/heatmap/?start=0&end=6` | Inclusive frame range and stable cell ordering                           |
+| `GET /api/schema/`                                   | OpenAPI schema                                                           |
+| `GET /api/docs/`                                     | Swagger UI, whose assets load from a CDN                                 |
 
 The fixtures support Chicago–Dallas in either direction and each supported interval. Weather and risk represent a recorded 35,000 lb scenario. Dates shift to the requested departure and every request receives a unique trip ID. Load validates according to the contract, including zero, but it does not change the recorded scenario. Generate the compressed fixture from the existing MSW implementation with `node backend/services/fixtures/generate.mjs` from the repository root after `npm ci`.
 

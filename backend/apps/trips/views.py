@@ -32,4 +32,4 @@ class TripPlanView(APIView):
     def post(self, request):
         trip = TripRequestSerializer(data=request.data)
         trip.is_valid(raise_exception=True)
-        return Response(plan_trip(trip.validated_data))
+        return Response(plan_trip(trip.validated_data), headers={"Cache-Control": "no-store"})

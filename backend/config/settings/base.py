@@ -34,6 +34,7 @@ TRIP_SNAPSHOT_TTL_SECONDS = env.int("TRIP_SNAPSHOT_TTL_SECONDS", default=1800)
 if TRIP_SNAPSHOT_TTL_SECONDS < 1:
     raise ImproperlyConfigured("TRIP_SNAPSHOT_TTL_SECONDS must be positive.")
 
+TOMTOM_API_KEY = env("TOMTOM_API_KEY", default="")
 GEOAPIFY_API_KEY = env("GEOAPIFY_API_KEY", default="")
 GEOCODING_CACHE_TTL_SECONDS = env.int("GEOCODING_CACHE_TTL_SECONDS", default=3600)
 GEOCODING_REQUESTS_PER_SECOND = env.int("GEOCODING_REQUESTS_PER_SECOND", default=4)
@@ -46,9 +47,10 @@ if GEOCODING_CACHE_TTL_SECONDS < 1 or not 1 <= GEOCODING_LIMIT <= 8:
 HAULCAST_GEOCODING_PROVIDER = env("HAULCAST_GEOCODING_PROVIDER", default="")
 HAULCAST_ROUTING_PROVIDER = env("HAULCAST_ROUTING_PROVIDER", default="")
 HAULCAST_WEATHER_PROVIDER = env("HAULCAST_WEATHER_PROVIDER", default="")
-if HAULCAST_GEOCODING_PROVIDER not in ("", "fixture", "geoapify", "disabled") or any(
-    value not in ("", "fixture", "disabled")
-    for value in (HAULCAST_ROUTING_PROVIDER, HAULCAST_WEATHER_PROVIDER)
+if (
+    HAULCAST_GEOCODING_PROVIDER not in ("", "fixture", "geoapify", "disabled")
+    or HAULCAST_ROUTING_PROVIDER not in ("", "fixture", "tomtom", "disabled")
+    or HAULCAST_WEATHER_PROVIDER not in ("", "fixture", "disabled")
 ):
     raise ImproperlyConfigured("Unsupported Haulcast provider.")
 

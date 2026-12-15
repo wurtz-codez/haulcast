@@ -48,21 +48,27 @@ try {
     return { lat: first.lat, lng: first.lng }
   }
   const chicago = await select(origin, 'Chicago')
-  await select(destination, 'London')
-  const swap = page.getByRole('button', { name: /Swap origin/ })
-  await swap.click()
-  await expect(page.locator('#departure-zone')).toHaveText('Europe/London')
-  await expect(page.getByRole('img', { name: /Origin · London/ })).toBeVisible()
-  await page.getByLabel('Departure date and time').fill('2026-12-20T08:00')
+  const live = process.env.HAULCAST_ROUTING_PROVIDER === 'tomtom'
+  const day = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  await page.getByLabel('Departure date and time').fill(day + 'T08:00')
   await page.getByLabel('Cargo weight (lb)').fill('35000')
   async function plan() {
     const result = page.waitForResponse((r) => r.url().endsWith('/trips/plan/'))
     await page.getByRole('button', { name: 'Plan route' }).click()
     return result
   }
-  expect((await (await plan()).json()).routes).toHaveLength(0)
-  await swap.click()
-  await expect(page.locator('#departure-zone')).toHaveText('America/Chicago')
+  if (!live) {
+    await select(destination, 'London')
+    const swap = page.getByRole('button', { name: /Swap origin/ })
+    await swap.click()
+    await expect(page.locator('#departure-zone')).toHaveText('Europe/London')
+    await expect(
+      page.getByRole('img', { name: /Origin · London/ }),
+    ).toBeVisible()
+    expect((await (await plan()).json()).routes).toHaveLength(0)
+    await swap.click()
+    await expect(page.locator('#departure-zone')).toHaveText('America/Chicago')
+  }
   const dallas = await select(destination, 'Dallas')
   await expect(
     page.getByRole('img', { name: /Destination · Dallas/ }),
@@ -73,10 +79,25 @@ try {
     destination: dallas,
     origin_timezone: 'America/Chicago',
   })
-  expect((await res.json()).routes).toHaveLength(3)
+  const trip = await res.json()
+  expect(trip.routes).toHaveLength(3)
   await expect(
     page.getByRole('heading', { name: '3 routes found' }),
   ).toBeVisible()
+  if (live) {
+    expect(trip.forecast_updated_at).toBeNull()
+    const cards = page.getByRole('button', { name: /Average risk/ })
+    await cards.nth(1).click()
+    await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'true')
+    for (const name of [/Origin · Chicago/, /Destination · Dallas/]) {
+      const marker = page.getByRole('img', { name })
+      await expect(marker).toBeInViewport()
+    }
+    await page.getByRole('button', { name: 'Edit Trip' }).click()
+    const next = await (await plan()).json()
+    expect(next.trip_id).not.toEqual(trip.trip_id)
+    expect(next.routes.length).toBeGreaterThan(0)
+  }
   console.log('Django location journey passed')
 } finally {
   await browser.close()

@@ -74,7 +74,7 @@ export interface TripResponse {
   recommended_route_id: string | null
   explanation: string
   warnings: string[]
-  forecast_updated_at: string
+  forecast_updated_at: string | null
 }
 
 export interface HeatmapCell extends Coordinates {

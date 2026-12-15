@@ -47,7 +47,11 @@ export function RouteCard({ route, recommended, destinationZone }: Props) {
             Recommended
           </span>
         )}
-        {summary.eligible ? 'Eligible' : 'Excluded'}
+        {summary.eligible
+          ? 'Eligible'
+          : summary.unknown_miles === route.distance_miles
+            ? 'Weather unavailable'
+            : 'Excluded'}
       </span>
       {summary.exclusion_reasons.map((reason) => (
         <span className="block text-xs text-red-800" key={reason}>

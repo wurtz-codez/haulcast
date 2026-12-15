@@ -6,7 +6,9 @@ export default function TripMap({ trip }: { trip: PlannedTrip }) {
   return (
     <>
       <RouteLayer trip={trip} />
-      <ForecastPanel key={trip.result.trip_id} trip={trip} />
+      {trip.result.forecast_updated_at && (
+        <ForecastPanel key={trip.result.trip_id} trip={trip} />
+      )}
     </>
   )
 }

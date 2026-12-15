@@ -149,3 +149,31 @@ Phase 11B uses Geoapify and validated zones. Resolve TomTom licensing before 11C
 | Qzxvnnnnqq  | 1282 / 3          | Empty                   | —                   |
 
 Springfield ranked Missouri first on the worldwide query. The US city filter previously ranked Illinois first. Preserve relevance order and show the region. City centers can change with source data updates. The demo matcher deliberately accepts only recorded coordinates.
+
+## Phase 11C live truck routing
+
+Checked 2026-12-15 against the [Calculate Route v1 reference](https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route), [pricing](https://docs.tomtom.com/pricing), [QPS limits](https://docs.tomtom.com/platform/documentation/api-best-practices/qps-limits) and [legal page](https://docs.tomtom.com/legal/terms-and-conditions). The commercial and third-party display conditions remain unresolved. The public legal page did not expose the applicable account agreement. Technical rendering on MapLibre does not establish permission to overlay these results on OpenFreeMap. Confirm permitted display, exact attribution, retention and commercial rights before public deployment. Show Routing © TomTom alongside existing map notices. The plan response uses no-store. No shared routing result cache. Only an opaque expiring trip marker, empty forecast, rate counters and short-lived admission locks use Django cache.
+
+The live adapter uses truck, fastest, traffic, departAt and maxAlternatives=2 with polyline and both distance and travelTime extensions in one request. No turn instructions, cargo-as-gross-weight or assumed dimensions. Validate travel-mode exceptions when provided. Route names were neutral because the compact responses had no reliable road numbers. Cumulative progress is sparse. Preserve route-wide indices in memory for later distance-based interpolation. All timings below use the same departure at 2026-12-15 19:43:52 UTC. Arrivals are December 16 UTC. Distances are provider meters divided by 1,609.344 and rounded for display only.
+
+| Corridor                  | Route | Miles   | Seconds | Arrival UTC | Vertices | Progress records |
+| ------------------------- | ----- | ------- | ------- | ----------- | -------- | ---------------- |
+| Chicago–Dallas            | A     | 968.10  | 49548   | 09:29:40    | 10779    | 117              |
+| Chicago–Dallas            | B     | 949.92  | 50948   | 09:53:00    | 13289    | 167              |
+| Chicago–Dallas            | C     | 1078.90 | 53690   | 10:38:42    | 13419    | 100              |
+| New York–Washington DC    | A     | 232.26  | 15713   | 00:05:45    | 4615     | 113              |
+| New York–Washington DC    | B     | 245.86  | 18105   | 00:45:37    | 5234     | 140              |
+| New York–Washington DC    | C     | 294.80  | 19117   | 01:02:29    | 5963     | 122              |
+| Los Angeles–San Francisco | A     | 385.91  | 25481   | 02:48:33    | 4971     | 86               |
+| Los Angeles–San Francisco | B     | 403.47  | 26972   | 03:13:24    | 7275     | 94               |
+| Los Angeles–San Francisco | C     | 442.28  | 28484   | 03:38:36    | 9080     | 109              |
+
+| Corridor                  | Requests | TomTom ms | Normalize ms | Django round trip ms | Decoded provider bytes | Django bytes |
+| ------------------------- | -------- | --------- | ------------ | -------------------- | ---------------------- | ------------ |
+| Chicago–Dallas            | 1        | 4651.2    | 19.9         | 4752                 | 1671914                | 1560437      |
+| New York–Washington DC    | 1        | 2359.3    | 33.5         | 2431                 | 721510                 | 659757       |
+| Los Angeles–San Francisco | 1        | 3026.4    | 13.6         | 3093                 | 978018                 | 931710       |
+
+These single observations include transfer and separate normalization timing, excluding JSON decoding from normalization. All nine lines had distinct geometry within their respective trips, endpoints near submitted locations, accurate UTC arithmetic, null weather and no recommendation. All trip and empty heatmap responses passed frontend schemas. No independent road survey or real driving-time verification.
+
+The live Chromium journey used three Geoapify calls and two additional TomTom requests (4875.0 and 6055.4 ms). It verified route selection, endpoints in view, editing and a fresh trip ID with MSW blocked and a local map style. Total TomTom usage was five requests, with no retries. Published allowance is 20,000 monthly and default routing rate is five requests per second. Shared internal limits leave headroom. Confirm the actual account and reset schedule. See [setup and reproduction](../README.md#live-truck-routing).

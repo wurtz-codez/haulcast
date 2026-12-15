@@ -111,4 +111,4 @@ class TripResponseSerializer(serializers.Serializer):
     recommended_route_id = serializers.CharField(allow_null=True)
     explanation = serializers.CharField()
     warnings = serializers.ListField(child=serializers.CharField())
-    forecast_updated_at = serializers.DateTimeField()
+    forecast_updated_at = serializers.DateTimeField(allow_null=True)
