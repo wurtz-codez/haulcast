@@ -214,3 +214,7 @@ Mocked HTTP with a ten-millisecond async delay per batch, real normalization and
 | 502         | 11      | 128.5   | 69.4    |
 
 The Redis integration probe independently exercised simultaneous admission, weighted reservations, priority, hourly/daily denial and cooldown. Forecast caching uses exact coordinates and a retrieval-day key with a coverage check and 900-second TTL. Usage keys must survive eviction and worker restarts for accurate accounting. Future heatmaps must remain separate. See [service interface and commands](../README.md#live-endpoint-weather).
+
+## Phase 11E and 11F
+
+The [integration report](INTEGRATION_REPORT.md) records the verified adaptive corridor, normalized forecast frames, Redis reuse and controlled live provider journey. TomTom retention and third-party basemap permissions are still unresolved. The live corridor diagnostic does not store derived grid or route snapshots.

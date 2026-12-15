@@ -193,3 +193,14 @@ Planned providers:
 Allowance and service terms are planning inputs from the project brief. Confirm current quotas, attribution requirements and commercial-use terms in Phase 11A before integration. Replace the fixture adapter behind the existing views and planner. Use HTTPX with explicit provider timeouts, batched requests, bounded concurrency and shared forecast caching. Measure provider quotas and bulk forecast support before requesting forecasts for the current 1,637-cell demo corridor. The frontend has a 10-second request timeout. Deduplicate overlapping coordinates and cache provider forecast series so each seven-hour fetch can reuse work.
 
 Consider optional `runner_up_route_id` for comparisons. Coordinate any grid changes with the frontend, including reusable metadata and explicit latitude and longitude cell spacing. Update FRONTEND.md before changing the wire format. The current API repeats the ordered centers for each batch.
+
+## Corridor verification
+
+Phase 11E builds a geographical corridor and 49 normalized hourly weather frames internally. Configure HEATMAP_CORRIDOR_RADIUS_MILES (20 by default, 1–100) and HEATMAP_MAX_CELLS (200 by default, 1–200). Run from backend:
+
+```sh
+uv run python corridor_probe.py
+uv run python corridor_probe.py --live
+```
+
+The first command uses synthetic roads. The second uses live Chicago–Milwaukee routing and a grid capped at 16 cells with shared Redis quota. It runs separately from trip planning. Configure all three live providers and Redis as above. Use an isolated Redis instance for `uv run python -m tests.redis_corridor_check`, which checks multiple processes sharing one synthetic weather request. See the [integration report](docs/INTEGRATION_REPORT.md) for measurements, lifecycle and provider terms.

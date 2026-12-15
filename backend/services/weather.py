@@ -65,6 +65,12 @@ async def batches(points, start, end, deadline, heatmap, stats, found):
             stats.errors.add("deadline")
 
 
+def cached_series(points, start, end):
+    keys = {p: cache_key(p) for p in points}
+    rows = cache.get_many(list(keys.values()))
+    return {p: rows[key] for p, key in keys.items() if key in rows and rows[key].covers(start, end)}
+
+
 def retrieve(points, start, end, fetch_end, deadline, heatmap, stats, found):
     keys = {p: cache_key(p) for p in points}
 

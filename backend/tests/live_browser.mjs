@@ -53,9 +53,13 @@ try {
   await page.getByLabel('Departure date and time').fill(day + 'T08:00')
   await page.getByLabel('Cargo weight (lb)').fill('35000')
   async function plan() {
+    const start = performance.now()
     const result = page.waitForResponse((r) => r.url().endsWith('/trips/plan/'))
     await page.getByRole('button', { name: 'Plan route' }).click()
-    return result
+    const response = await result
+    await response.finished()
+    console.log('Browser trip HTTP ms', Math.round(performance.now() - start))
+    return response
   }
   if (!live) {
     await select(destination, 'London')

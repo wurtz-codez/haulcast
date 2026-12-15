@@ -64,13 +64,7 @@ def weather_request(coordinates, *, heatmap=False, weight=1):
         raise ValueError("Invalid weather batch size")
     if type(weight) is not int or weight < 1:
         raise ValueError("Invalid quota weight")
-    limits = [
-        settings.WEATHER_QUOTA_PER_MINUTE,
-        settings.WEATHER_QUOTA_PER_HOUR,
-        settings.WEATHER_QUOTA_PER_DAY,
-    ]
-    if heatmap:
-        limits = [n * 2 // 5 for n in limits]
+    limits = quota_limits(heatmap)
     cost = coordinates * weight
     if cost > min(limits):
         raise Throttled(wait=60)
@@ -88,6 +82,37 @@ def weather_request(coordinates, *, heatmap=False, weight=1):
             db.zrem(ACTIVE, token)
     except (RedisError, OSError) as exc:
         raise ProviderUnavailable() from exc
+
+
+def quota_limits(heatmap):
+    limits = [
+        settings.WEATHER_QUOTA_PER_MINUTE,
+        settings.WEATHER_QUOTA_PER_HOUR,
+        settings.WEATHER_QUOTA_PER_DAY,
+    ]
+    return [n * 2 // 5 for n in limits] if heatmap else limits
+
+
+def heatmap_headroom():
+    """Advisory only. Outbound batches still reserve atomically."""
+    try:
+        db = _redis()
+        seconds, microseconds = db.time()
+        now = seconds * 1000 + microseconds // 1000
+        with db.pipeline(transaction=False) as pipe:
+            for ms in (60000, 3600000, 86400000):
+                pipe.zcount(USAGE, f"({now - ms}", "+inf")
+            counts = pipe.exists(PAUSE).execute()
+        if not counts[-1]:
+            return max(
+                0,
+                min(
+                    limit - used for limit, used in zip(quota_limits(True), counts[:3], strict=True)
+                ),
+            )
+    except (RedisError, OSError, ProviderUnavailable):
+        pass
+    return 0
 
 
 def pause_weather(retry_after):

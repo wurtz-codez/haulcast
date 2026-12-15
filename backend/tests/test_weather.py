@@ -283,3 +283,11 @@ def test_live_plan_pending_risk(provider, client, settings, monkeypatch):
     provider[0].return_value = httpx.Response(400)
     failed = plan()
     assert failed["routes"] and failed["forecast_updated_at"] is None
+
+
+def test_failed_batch_releases_cache_lock(provider):
+    mock, _ = provider
+    mock.side_effect = [httpx.Response(400), httpx.Response(200, json=row())]
+    assert run(A).observations == [None]
+    assert run(A).observations[0] is not None
+    assert mock.await_count == 2
