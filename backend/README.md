@@ -70,6 +70,28 @@ The HTTP smoke test validates real Django responses with the existing frontend Z
 
 ## Phase 11 integration
 
-Replace the fixture adapter behind the existing views and planner. Use HTTPX with explicit provider timeouts, batched requests, bounded concurrency and shared forecast caching. Measure provider quotas and bulk forecast support before requesting forecasts for the current 1,637-cell demo corridor. The frontend has a 10-second request timeout. Deduplicate overlapping coordinates and cache provider forecast series so each seven-hour fetch can reuse work.
+Phase 11 is split into these implementation steps:
+
+| Phase | Work                                                                                  | Complexity |
+| ----- | ------------------------------------------------------------------------------------- | ---------- |
+| 11A   | Research provider APIs, quotas, costs and feasibility against the existing contracts. | High       |
+| 11B   | Add live Geoapify geocoding/autocomplete and offline timezonefinder resolution.       | Medium     |
+| 11C   | Add TomTom routing and generate alternative routes.                                   | High       |
+| 11D   | Add Open-Meteo forecasts with bulk retrieval.                                         | Very high  |
+| 11E   | Optimize corridor grid generation, Redis caching, batching and request performance.   | Very high  |
+| 11F   | Add provider integration tests, timeouts, retries and failure handling.               | High       |
+
+Planned providers:
+
+| Capability                 | Provider          | Key or service requirement        | Planning allowance             |
+| -------------------------- | ----------------- | --------------------------------- | ------------------------------ |
+| Geocoding and autocomplete | Geoapify          | API key required                  | 3,000 credits/day              |
+| Routing                    | TomTom            | API key required                  | 20,000 routing requests/month  |
+| Weather forecasts          | Open-Meteo        | No API key for non-commercial use | 10,000 calls/day               |
+| Timezone lookup            | timezonefinder    | Offline Python package            | No API key                     |
+| Shared cache               | Redis Open Source | Self-hosted Redis                 | No API key                     |
+| Map tiles                  | OpenFreeMap       | Public tile service               | No API key; unlimited requests |
+
+Allowance and service terms are planning inputs from the project brief. Confirm current quotas, attribution requirements and commercial-use terms in Phase 11A before integration. Replace the fixture adapter behind the existing views and planner. Use HTTPX with explicit provider timeouts, batched requests, bounded concurrency and shared forecast caching. Measure provider quotas and bulk forecast support before requesting forecasts for the current 1,637-cell demo corridor. The frontend has a 10-second request timeout. Deduplicate overlapping coordinates and cache provider forecast series so each seven-hour fetch can reuse work.
 
 Consider optional `runner_up_route_id` for comparisons. Coordinate any grid changes with the frontend, including reusable metadata and explicit latitude and longitude cell spacing. Update FRONTEND.md before changing the wire format. The current API repeats the ordered centers for each batch.
