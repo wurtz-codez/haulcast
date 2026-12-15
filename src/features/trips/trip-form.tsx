@@ -1,3 +1,5 @@
+import type { PlannedTrip } from '@/features/trips/planned-trip'
+import { useRouteSelection } from '@/stores/route-selection'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowDownUp, Route } from 'lucide-react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -21,7 +23,13 @@ const defaults = {
 const fieldClass =
   'border-border bg-background aria-invalid:border-risk-severe mt-1 block w-full min-w-0 rounded-lg border px-3 py-2 text-sm'
 
-export function TripForm() {
+export function TripForm({
+  onPlanned,
+  onClear,
+}: {
+  onPlanned: (trip: PlannedTrip) => void
+  onClear: () => void
+}) {
   const plan = usePlanTrip()
   const {
     control,
@@ -83,7 +91,21 @@ export function TripForm() {
       noValidate
       className="border-border bg-surface space-y-3 rounded-xl border p-4 shadow-sm"
       onChange={() => plan.reset()}
-      onSubmit={handleSubmit((trip) => plan.mutate(trip))}
+      onSubmit={handleSubmit((request) => {
+        if (!originCity || !destinationCity) return
+        useRouteSelection.getState().selectRoute(null)
+        plan.mutate(request, {
+          onSuccess(result) {
+            if (result.routes.length)
+              onPlanned({
+                request,
+                result,
+                origin: originCity,
+                destination: destinationCity,
+              })
+          },
+        })
+      })}
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-muted-foreground text-xs">Search for a city.</p>
@@ -220,6 +242,8 @@ export function TripForm() {
           type="button"
           variant="outline"
           onClick={() => {
+            onClear()
+            useRouteSelection.getState().selectRoute(null)
             reset(defaults, { keepFieldsRef: true })
             plan.reset()
             setFocus('origin')
@@ -240,14 +264,9 @@ export function TripForm() {
         {plan.isPending && (
           <p>Finding routes and checking forecast coverage…</p>
         )}
-        {plan.data && (
+        {plan.data?.routes.length === 0 && (
           <>
-            {plan.data.routes.length > 0 && (
-              <p className="text-foreground font-medium">
-                {plan.data.routes.length} routes found
-              </p>
-            )}
-            <p>{plan.data.explanation}</p>
+            <p>{plan.data.explanation || 'No routes available.'}</p>
             {plan.data.warnings.map((warning) => (
               <p key={warning}>{warning}</p>
             ))}

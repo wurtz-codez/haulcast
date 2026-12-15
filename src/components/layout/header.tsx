@@ -23,17 +23,12 @@ export function Header() {
         </span>
       </a>
 
-      <div className="flex items-center gap-3">
-        <span className="text-muted-foreground hidden text-xs sm:block">
-          Workspace preview
-        </span>
-        <span
-          aria-label="Workspace avatar"
-          className="text-primary flex size-8 items-center justify-center rounded-full bg-[#e6f4f2] text-[10px] font-bold"
-        >
-          HC
-        </span>
-      </div>
+      <span
+        aria-label="Workspace avatar"
+        className="text-primary flex size-8 items-center justify-center rounded-full bg-[#e6f4f2] text-[10px] font-bold"
+      >
+        HC
+      </span>
     </header>
   )
 }

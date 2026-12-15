@@ -1,7 +1,7 @@
 import { RiskLegend } from '@/components/risk/risk-legend'
-import { TripForm } from '@/features/trips/trip-form'
+import type { ReactNode } from 'react'
 
-export function Sidebar() {
+export function Sidebar({ children }: { children: ReactNode }) {
   return (
     <section
       aria-labelledby="trip-planner-title"
@@ -22,7 +22,7 @@ export function Sidebar() {
         </p>
       </div>
 
-      <TripForm />
+      {children}
 
       <div className="mt-auto pt-2">
         <RiskLegend headingId="risk-legend-title" />

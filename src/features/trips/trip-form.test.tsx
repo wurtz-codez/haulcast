@@ -1,11 +1,51 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { createHandlers } from '@/mocks/handlers'
 import { api } from '@/services/api/client'
-import { TripForm } from './trip-form'
+import { AppLayout } from '@/components/layout/app-layout'
+import type { ReactNode } from 'react'
+import type { FeatureCollection } from 'geojson'
+import { useRouteSelection } from '@/stores/route-selection'
+import { RouteComparison } from '@/features/routes/route-comparison'
+import { createTrip } from '@/mocks/fixtures/trips'
+import { locations } from '@/mocks/fixtures/locations'
 import { departureOptions } from './trip-schema'
+
+const map = {
+  fitBounds: vi.fn(),
+  getMap: () => map,
+  getCanvas: () => document.createElement('canvas'),
+  on: vi.fn(),
+  off: vi.fn(),
+}
+vi.mock('react-map-gl/maplibre', () => ({
+  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useMap: () => ({ current: map }),
+  NavigationControl: () => null,
+  GeolocateControl: () => null,
+  FullscreenControl: () => null,
+  ScaleControl: () => null,
+  Marker: ({ children }: { children: ReactNode }) => children,
+  Source: ({
+    data,
+    children,
+  }: {
+    data: FeatureCollection
+    children: ReactNode
+  }) => (
+    <div
+      data-testid="routes"
+      data-ids={data.features.map((f) => f.properties?.routeId).join(',')}
+    >
+      {children}
+    </div>
+  ),
+  Layer: ({ id, filter }: { id: string; filter?: unknown[] }) => (
+    <div data-testid={id} data-id={filter?.[2]} />
+  ),
+}))
 
 const server = setupServer(...createHandlers('', 100))
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -19,7 +59,7 @@ test('selects search results and submits a trip to the mock API', async () => {
   const submitRequest = vi.spyOn(api, 'post')
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <TripForm />
+      <AppLayout />
     </QueryClientProvider>,
   )
   const origin = screen.getByLabelText('Starting point')
@@ -74,9 +114,52 @@ test('selects search results and submits a trip to the mock API', async () => {
     interval_miles: 50,
   })
 
+  const ids = screen.getByTestId('routes').getAttribute('data-ids')!.split(',')
+  expect(ids).toHaveLength(3)
+  expect(screen.getByRole('img', { name: /Origin · Chicago/ })).toBeVisible()
+  expect(
+    screen.getByRole('img', { name: /Destination · Dallas/ }),
+  ).toBeVisible()
+  const cards = screen.getAllByRole('button', { name: /Average risk/ })
+  expect(cards).toHaveLength(3)
+  expect(cards[0]).toHaveTextContent('I-44 via St. Louis')
+  expect(cards[0]).toHaveTextContent('17h 38m')
+  expect(cards[0]).toHaveTextContent(/Arrives Dec 21, 1:38 AM CST/)
+  const selected = screen.getByTestId('route-selected')
+  const winner = cards.findIndex((card) =>
+    within(card).queryByText('Recommended'),
+  )
+  expect(cards[winner]).toHaveAttribute('aria-pressed', 'true')
+  expect(selected).toHaveAttribute('data-id', ids[winner])
+  const alternative = (winner + 1) % 3
+  const labels = screen.getAllByRole('button', { name: /^Select I-/ })
+  expect(labels).toHaveLength(3)
+  expect(labels[0]).toHaveTextContent('17h 38m')
+  expect(labels[0]).toHaveTextContent(/mi$/)
+  fireEvent.click(labels[alternative])
+  expect(cards[alternative]).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(cards[winner])
+  expect(labels[winner]).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(cards[alternative])
+  expect(selected).toHaveAttribute('data-id', ids[alternative])
+  expect(within(cards[winner]).getByText('Recommended')).toBeVisible()
+  const click = map.on.mock.calls.find(([event]) => event === 'click')![2]
+  act(() => click({ features: [{ properties: { routeId: ids[winner] } }] }))
+  expect(cards[winner]).toHaveAttribute('aria-pressed', 'true')
+  expect(cards[alternative]).toHaveAttribute('aria-pressed', 'false')
+  expect(map.fitBounds).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Trip' }))
+  expect(origin).toHaveValue('Chicago, Illinois, US')
+  expect(destination).toHaveValue('Dallas, Texas, US')
+  expect(screen.getByRole('radio', { name: '50 mi' })).toBeChecked()
+
   server.use(...createHandlers('unavailable-routes', 0))
   fireEvent.click(submit)
   expect(await screen.findByText(/No routes available/)).toBeVisible()
+
+  expect(useRouteSelection.getState().selectedRouteId).toBeNull()
+  expect(screen.getByText(/Previous map/)).toBeVisible()
+  expect(screen.queryByText('Recommended')).toBeNull()
 
   server.resetHandlers(...createHandlers('server-error', 0))
   fireEvent.click(submit)
@@ -88,7 +171,17 @@ test('selects search results and submits a trip to the mock API', async () => {
     screen.getByRole('button', { name: 'Swap origin and destination' }),
   )
   expect(origin).toHaveValue('Dallas, Texas, US')
+  server.resetHandlers(...createHandlers('', 0))
+  fireEvent.click(submit)
+  expect(await screen.findByText('3 routes found')).toBeVisible()
+  expect(map.fitBounds).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('img', { name: /Origin · Dallas/ })).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: /Recommended/, pressed: true }),
+  ).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Trip' }))
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  expect(screen.queryByTestId('routes')).toBeNull()
   expect(origin).toHaveValue('')
   expect(screen.getByRole('radio', { name: '25 mi' })).toBeChecked()
 })
@@ -99,4 +192,35 @@ test('detects skipped and repeated times at a daylight saving change', () => {
     '2026-11-01T01:30:00-05:00',
     '2026-11-01T01:30:00-06:00',
   ])
+})
+
+test('shows partial and blocked results without inventing a recommendation', () => {
+  const [origin, destination] = locations
+  const request = {
+    origin,
+    destination,
+    origin_timezone: origin.zone,
+    departure_time: '2026-12-20T08:00:00-06:00',
+    interval_miles: 50 as const,
+    load_weight_lbs: 0,
+  }
+  const result = createTrip(request, false, false)
+  result.routes = result.routes.slice(0, 1)
+  result.recommended_route_id = null
+  result.explanation = 'No eligible routes.'
+  const route = result.routes[0]
+  route.summary.eligible = false
+  route.summary.exclusion_reasons = ['No Travel conditions']
+  render(
+    <RouteComparison
+      trip={{ origin, destination, request, result }}
+      onEdit={vi.fn()}
+    />,
+  )
+  expect(screen.getByText('1 route found')).toBeVisible()
+  expect(screen.getByText('No recommendation available')).toBeVisible()
+  expect(screen.getByText('No Travel conditions')).toBeVisible()
+  expect(screen.getByText('Excluded')).toBeVisible()
+  expect(screen.queryByText('Recommended')).toBeNull()
+  expect(screen.getByText(route.name)).toBeVisible()
 })

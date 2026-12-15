@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import type { PlannedTrip } from '@/features/trips/planned-trip'
+import { RouteLayer } from '@/features/routes/route-layer'
+import { memo, useState } from 'react'
 import { Layers2 } from 'lucide-react'
 import Map, {
   FullscreenControl,
@@ -11,7 +13,11 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/states/error-state'
 
-export function MapContainer() {
+export const MapContainer = memo(function MapContainer({
+  trip,
+}: {
+  trip: PlannedTrip | null
+}) {
   const [light, setLight] = useState(false)
   const [failed, setFailed] = useState(false)
   const [locateError, setLocateError] = useState(false)
@@ -42,13 +48,14 @@ export function MapContainer() {
             if (!target?.getStyle()?.layers?.length) setFailed(true)
           }}
         >
+          {trip && <RouteLayer trip={trip} />}
           <NavigationControl />
           <GeolocateControl
             onError={() => setLocateError(true)}
             onGeolocate={() => setLocateError(false)}
           />
           <FullscreenControl />
-          <ScaleControl unit="metric" />
+          <ScaleControl unit="imperial" />
           <Button
             variant="outline"
             aria-pressed={light}
@@ -76,4 +83,4 @@ export function MapContainer() {
       )}
     </section>
   )
-}
+})
