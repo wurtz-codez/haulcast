@@ -9,15 +9,16 @@ export function MobileBottomSheet({ children }: MobileBottomSheetProps) {
   const [expanded, setExpanded] = useState(false)
 
   return (
-    <section
-      className={`border-border bg-background absolute inset-x-0 bottom-0 z-10 rounded-t-2xl border-t shadow-[0_-10px_35px_rgba(15,23,42,0.12)] transition-[height] duration-300 md:hidden ${expanded ? 'h-[min(72svh,620px)]' : 'h-[88px]'}`}
+    <aside
+      aria-label="Trip planning"
+      className={`border-border bg-background absolute inset-x-0 bottom-0 z-10 rounded-t-2xl border-t shadow-[0_-10px_35px_rgba(15,23,42,0.12)] transition-[height] duration-300 md:static md:h-auto md:w-[380px] md:shrink-0 md:overflow-y-auto md:rounded-none md:border-t-0 md:border-r md:p-5 md:shadow-none ${expanded ? 'h-[min(72svh,620px)]' : 'h-[88px]'}`}
     >
       <button
         type="button"
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
         aria-controls="mobile-planner-panel"
-        className="flex h-[88px] w-full items-center gap-3 px-4 text-left"
+        className="flex h-[88px] w-full items-center gap-3 px-4 text-left md:hidden"
       >
         <span className="text-primary flex size-10 items-center justify-center rounded-xl bg-[#e6f4f2]">
           <Route size={19} aria-hidden="true" />
@@ -40,11 +41,10 @@ export function MobileBottomSheet({ children }: MobileBottomSheetProps) {
       </button>
       <div
         id="mobile-planner-panel"
-        hidden={!expanded}
-        className="h-[calc(100%-88px)] overflow-y-auto px-4 pb-6"
+        className={`h-[calc(100%-88px)] overflow-y-auto px-4 pb-6 md:block md:h-auto md:overflow-visible md:p-0 ${expanded ? '' : 'hidden'}`}
       >
         {children}
       </div>
-    </section>
+    </aside>
   )
 }
