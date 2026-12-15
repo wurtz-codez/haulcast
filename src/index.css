@@ -9,7 +9,7 @@
   --color-surface: #ffffff;
   --color-border: #e2e8f0;
   --color-muted: #f1f5f9;
-  --color-muted-foreground: #64748b;
+  --color-muted-foreground: #50647a;
   --color-risk-low: #22c55e;
   --color-risk-moderate: #eab308;
   --color-risk-high: #f97316;
@@ -37,6 +37,8 @@ input {
   font: inherit;
 }
 
+select:focus-visible,
+summary:focus-visible,
 button:focus-visible,
 input:focus-visible,
 a:focus-visible {
@@ -48,4 +50,35 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+}
+
+.forecast-slider {
+  appearance: none;
+  background: transparent center / 100% 7px no-repeat;
+  accent-color: var(--color-primary);
+}
+
+.forecast-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: 0 1px 4px #102a4350;
+}
+
+.forecast-slider::-moz-range-thumb {
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation: none !important;
+  }
 }

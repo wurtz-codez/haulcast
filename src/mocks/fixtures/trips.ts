@@ -1,6 +1,7 @@
 import { along, length, lineSliceAlong, lineString } from '@turf/turf'
 import type { LineString } from 'geojson'
 import type {
+  HeatmapCell,
   HeatmapResponse,
   Risk,
   Route,
@@ -182,6 +183,41 @@ export function createTrip(
   }
 }
 
+// A shared lattice keeps the same cell IDs across routes, directions and batches.
+const grids = new WeakMap<TripResponse, HeatmapCell[]>()
+function corridorGrid(trip: TripResponse) {
+  const cached = grids.get(trip)
+  if (cached) return cached
+  const cells = new Map<string, HeatmapCell>()
+  // About 8.3 miles per cell at this corridor's midpoint. Integer hundredths
+  // keep the repeated center coordinates compact in each API batch.
+  const dy = 0.12
+  const dx = 0.15
+  const radius = 20 / (dy * 69)
+  for (const route of trip.routes) {
+    for (let miles = 0; miles < route.distance_miles + 5; miles += 5) {
+      const [lng, lat] = along(
+        route.geometry,
+        Math.min(miles, route.distance_miles),
+        units,
+      ).geometry.coordinates
+      const x = lng / dx,
+        y = lat / dy
+      for (let i = Math.ceil(x - radius); i <= x + radius; i++) {
+        for (let j = Math.ceil(y - radius); j <= y + radius; j++) {
+          if ((i - x) ** 2 + (j - y) ** 2 > radius * radius) continue
+          const id = `${i},${j}`
+          if (!cells.has(id))
+            cells.set(id, { id, lng: (i * 15) / 100, lat: (j * 12) / 100 })
+        }
+      }
+    }
+  }
+  const grid = Array.from(cells.values())
+  grids.set(trip, grid)
+  return grid
+}
+
 export function createHeatmap(
   trip: TripResponse,
   request: TripRequest,
@@ -189,27 +225,7 @@ export function createHeatmap(
   start: number,
   end: number,
 ): HeatmapResponse {
-  const seen = new Set<string>()
-  const cells = trip.routes
-    .flatMap(({ geometry, distance_miles }) =>
-      Array.from({ length: Math.ceil(distance_miles / 10) + 1 }, (_, i) => {
-        const [lng, lat] = along(
-          geometry,
-          Math.min(i * 10, distance_miles),
-          units,
-        ).geometry.coordinates
-        return [-0.1, 0, 0.1].map((offset) => ({
-          lat: Math.round((lat + offset) * 10) / 10,
-          lng: Math.round(lng * 10) / 10,
-        }))
-      }).flat(),
-    )
-    .flatMap((point) => {
-      const id = `${point.lat},${point.lng}`
-      if (seen.has(id)) return []
-      seen.add(id)
-      return [{ id, ...point }]
-    })
+  const cells = corridorGrid(trip)
   return {
     trip_id: trip.trip_id,
     grid_id: `${trip.trip_id}-corridor`,
@@ -220,13 +236,18 @@ export function createHeatmap(
       return {
         hour,
         forecast_time: new Date(timestamp).toISOString(),
-        risks: cells.map(
-          (cell) =>
-            assessWeather(
-              forecastAt(cell, timestamp, missing),
-              request.load_weight_lbs,
-            ).risk,
-        ),
+        risks: cells.map((cell) => {
+          const weather = forecastAt(cell, timestamp, missing)
+          if (!weather || (cell.lat > 40.9 && cell.lng < -90)) return 'unknown'
+          // A moving rain front crosses the corridor over the 48-hour window.
+          const x = (cell.lng + 97 - hour * 0.18) / 1.45
+          const y = (cell.lat - 34 - hour * 0.135) / 1.8
+          weather.rain_in_hr = Math.max(
+            weather.rain_in_hr,
+            1.18 * Math.exp(-(x * x + y * y)),
+          )
+          return assessWeather(weather, request.load_weight_lbs).risk
+        }),
       }
     }),
   }

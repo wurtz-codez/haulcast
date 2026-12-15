@@ -33,6 +33,7 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
       }),
     [trip.result.routes],
   )
+  const [offsets, setOffsets] = useState<number[]>([])
   const [hovered, setHovered] = useState<string | null>(null)
   const data = useMemo<FeatureCollection<LineString>>(
     () => ({
@@ -49,12 +50,15 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
   useEffect(() => {
     if (!map || !data.features.length) return
     const [west, south, east, north] = bbox(data)
-    const inset = Math.min(
-      115,
-      Math.floor(map.getMap().getCanvas().clientHeight / 4),
-    )
+    const { clientHeight, clientWidth } = map.getMap().getCanvas()
+    const narrow = clientWidth < 480
     map.fitBounds([west, south, east, north], {
-      padding: { top: inset, bottom: inset, left: 45, right: 45 },
+      padding: {
+        top: Math.min(126, clientHeight * 0.22),
+        bottom: Math.min(narrow ? 278 : 256, clientHeight * 0.45),
+        left: 45,
+        right: 70,
+      },
       duration: 0,
     })
   }, [map, data])
@@ -63,6 +67,25 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
     if (!map) return
     const native = map.getMap()
     const canvas = native.getCanvas()
+    // Resolve collisions in screen space only when the camera settles.
+    function arrangeLabels() {
+      if (!native.project) return
+      const placed: { x: number; y: number }[] = []
+      const next = labels.map(({ longitude, latitude }) => {
+        const { x, y } = native.project([longitude, latitude])
+        const offset =
+          [-24, 24, -68, 68].find((dy) =>
+            placed.every(
+              (p) => Math.abs(x - p.x) > 78 || Math.abs(y + dy - p.y) > 40,
+            ),
+          ) ?? -24
+        placed.push({ x, y: y + offset })
+        return offset
+      })
+      setOffsets((old) => (next.every((dy, i) => old[i] === dy) ? old : next))
+    }
+    arrangeLabels()
+    native.on('moveend', arrangeLabels)
     function click(event: MapLayerMouseEvent) {
       const { index, routeId: id } = event.features?.[0]?.properties ?? {}
       if (typeof index === 'number') return inspect(index)
@@ -82,12 +105,13 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
     native.on('mousemove', interactive, hover)
     native.on('mouseleave', interactive, leave)
     return () => {
+      native.off('moveend', arrangeLabels)
       native.off('click', interactive, click)
       native.off('mousemove', interactive, hover)
       native.off('mouseleave', interactive, leave)
       canvas.style.cursor = ''
     }
-  }, [map, select, inspect])
+  }, [map, select, inspect, labels])
 
   return (
     <>
@@ -96,16 +120,16 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
           id="route-outline"
           type="line"
           layout={rounded}
-          paint={{ 'line-color': '#ffffff', 'line-width': 8 }}
+          paint={{ 'line-color': '#ffffff', 'line-width': 11 }}
         />
         <Layer
           id="route-alternatives"
           type="line"
           layout={rounded}
           paint={{
-            'line-color': '#64748b',
+            'line-color': '#50647a',
             'line-width': 4,
-            'line-opacity': 0.8,
+            'line-opacity': 0.95,
           }}
         />
         <Layer
@@ -120,7 +144,7 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
           type="line"
           layout={rounded}
           filter={['==', ['get', 'routeId'], selected ?? '']}
-          paint={{ 'line-color': '#102a43', 'line-width': 8 }}
+          paint={{ 'line-color': '#102a43', 'line-width': 9 }}
         />
         <Layer
           id={hitLayer}
@@ -134,33 +158,43 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
           <WeatherControls route={active} request={trip.request} />
         </>
       )}
-      {labels.map(({ route, longitude, latitude, duration, distance }) => (
-        <Marker
-          offset={[0, -24]}
-          key={route.id}
-          longitude={longitude}
-          latitude={latitude}
-        >
-          <button
-            type="button"
-            aria-pressed={selected === route.id}
-            aria-label={`Select ${route.name}, ${duration}, ${distance}`}
-            onClick={() => select(route.id)}
-            className="bg-surface text-foreground aria-pressed:bg-primary grid cursor-pointer rounded-lg border-2 border-white px-2 py-1 whitespace-nowrap shadow-md aria-pressed:text-white"
+      {labels.map(
+        ({ route, longitude, latitude, duration, distance }, index) => (
+          <Marker
+            offset={[0, offsets[index] ?? -24]}
+            key={route.id}
+            longitude={longitude}
+            latitude={latitude}
           >
-            <span className="text-xs leading-3 font-semibold">{duration}</span>
-            <span className="text-[11px] leading-3">{distance}</span>
-          </button>
-        </Marker>
-      ))}
+            <button
+              type="button"
+              aria-pressed={selected === route.id}
+              aria-label={`Select ${route.name}, ${duration} ${distance}`}
+              onClick={() => select(route.id)}
+              className="bg-surface text-foreground aria-pressed:bg-primary grid cursor-pointer rounded-lg border-2 border-white px-2 py-1 whitespace-nowrap shadow-md aria-pressed:text-white"
+            >
+              <span className="text-xs leading-3 font-semibold">
+                {duration}
+              </span>{' '}
+              <span className="text-[11px] leading-3">{distance}</span>
+            </button>
+          </Marker>
+        ),
+      )}
       {[trip.origin, trip.destination].map((point, i) => (
         <Marker key={point.id} longitude={point.lng} latitude={point.lat}>
           <span
             role="img"
             aria-label={(i ? 'Destination' : 'Origin') + ' · ' + point.label}
-            className={`grid size-8 place-items-center rounded-full border-2 border-white font-bold text-white shadow-lg ${i ? 'bg-foreground' : 'bg-primary'}`}
+            className={`relative grid size-8 place-items-center rounded-full border-2 border-white font-bold text-white shadow-lg ${i ? 'bg-foreground' : 'bg-primary'}`}
           >
             {i ? 'B' : 'A'}
+            <span
+              aria-hidden="true"
+              className={`bg-surface text-foreground absolute max-w-28 truncate rounded-md px-1.5 py-0.5 font-sans text-xs font-semibold shadow-sm ${point.lng > (trip.origin.lng + trip.destination.lng) / 2 ? 'right-8' : 'left-8'}`}
+            >
+              {point.label.split(',')[0]}
+            </span>
           </span>
         </Marker>
       ))}

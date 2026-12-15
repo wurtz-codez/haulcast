@@ -5,6 +5,7 @@ import { useLocations } from '@/services/api/trips'
 
 type LocationSearchProps = Omit<ComponentPropsWithRef<'input'>, 'onSelect'> & {
   id: string
+  selected: boolean
   value: string
   onSelect: (city: Location) => void
 }
@@ -12,6 +13,7 @@ type LocationSearchProps = Omit<ComponentPropsWithRef<'input'>, 'onSelect'> & {
 export function LocationSearch({
   id,
   value,
+  selected,
   onSelect,
   onChange,
   onBlur,
@@ -32,6 +34,12 @@ export function LocationSearch({
   const matches = search.data ?? []
   const listId = id + '-suggestions'
 
+  useEffect(() => {
+    if (open && active >= 0)
+      document
+        .getElementById(listId + '-' + active)
+        ?.scrollIntoView?.({ block: 'nearest' })
+  }, [active, listId, open])
   function select(city: Location) {
     onSelect(city)
     setOpen(false)
@@ -52,8 +60,8 @@ export function LocationSearch({
         aria-activedescendant={
           open && matches[active] ? listId + '-' + active : undefined
         }
-        onFocus={() => setOpen(true)}
-        onClick={() => setOpen(true)}
+        onFocus={() => setOpen(!selected)}
+        onClick={() => setOpen(!selected)}
         onBlur={(event) => {
           setOpen(false)
           setActive(-1)
@@ -98,7 +106,7 @@ export function LocationSearch({
             id={listId}
             role="listbox"
             aria-label="Suggested cities"
-            className="border-border mt-1 rounded-lg border"
+            className="border-border mt-1 max-h-52 overflow-y-auto rounded-lg border"
           >
             {matches.map((city, index) => (
               <li
@@ -106,7 +114,7 @@ export function LocationSearch({
                 id={listId + '-' + index}
                 role="option"
                 aria-selected={index === active}
-                className="hover:bg-muted aria-selected:bg-muted cursor-pointer rounded-md px-3 py-2 text-sm"
+                className="hover:bg-muted aria-selected:bg-muted cursor-pointer rounded-md px-3 py-2 text-sm [overflow-wrap:anywhere]"
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => select(city)}
               >

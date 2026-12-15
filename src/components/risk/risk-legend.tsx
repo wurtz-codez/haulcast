@@ -21,7 +21,7 @@ export function RiskLegend({
       aria-labelledby={headingId}
       className={
         compact
-          ? 'border-border bg-surface rounded-xl border px-3 py-2'
+          ? 'border-border mt-1 border-t pt-2'
           : 'border-border bg-surface rounded-xl border p-4'
       }
     >
@@ -36,7 +36,7 @@ export function RiskLegend({
       <ul
         className={
           compact
-            ? 'flex flex-wrap justify-center gap-x-3 gap-y-1'
+            ? 'grid grid-cols-3 justify-items-center gap-y-1 @min-[420px]:flex @min-[420px]:justify-center @min-[420px]:gap-x-3'
             : 'mt-3 flex flex-wrap gap-2'
         }
       >

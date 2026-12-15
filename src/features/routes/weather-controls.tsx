@@ -1,7 +1,6 @@
-import { memo, useEffect, useRef } from 'react'
+import { memo, useCallback, useEffect, useRef } from 'react'
 import { Eye, EyeOff, X } from 'lucide-react'
 import { RiskBadge } from '@/components/risk/risk-badge'
-import { RiskLegend } from '@/components/risk/risk-legend'
 import { Button } from '@/components/ui/button'
 import type { TripRequest, Route, Checkpoint } from '@/services/api/contracts'
 import { useRouteSelection } from '@/stores/route-selection'
@@ -17,13 +16,19 @@ function WeatherPopup({
   request: TripRequest
 }) {
   const select = useRouteSelection((s) => s.selectCheckpoint)
+  const close = useCallback(() => {
+    select(null)
+    document
+      .getElementById('weather-checkpoints')
+      ?.focus({ preventScroll: true })
+  }, [select])
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     function outside(event: PointerEvent) {
       if (!panel.current?.contains(event.target as Node)) select(null)
     }
     function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') select(null)
+      if (event.key === 'Escape') close()
     }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape)
@@ -31,7 +36,7 @@ function WeatherPopup({
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('keydown', escape)
     }
-  }, [select])
+  }, [select, close])
   const date = new Intl.DateTimeFormat('en-US', {
     timeZone: request.origin_timezone,
     month: 'short',
@@ -58,16 +63,16 @@ function WeatherPopup({
       role="region"
       aria-label="Checkpoint weather"
       aria-live="polite"
-      className="bg-surface text-foreground absolute top-26 left-3 z-20 max-h-[calc(100%-7rem)] w-72 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl p-4 font-sans text-xs shadow-xl"
+      className="bg-surface text-foreground absolute top-26 left-3 z-20 max-h-[max(7rem,calc(100%-21rem))] w-72 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl p-4 font-sans text-xs shadow-xl"
     >
-      <div className="flex items-center justify-between">
+      <div className="bg-surface sticky -top-4 flex items-center justify-between">
         <h2 className="text-sm font-semibold">Checkpoint {index + 1}</h2>
         <RiskBadge level={checkpointRisk(point)} />
         <Button
           size="icon"
           variant="ghost"
           aria-label="Close weather"
-          onClick={() => select(null)}
+          onClick={close}
         >
           <X size={16} />
         </Button>
@@ -126,6 +131,7 @@ export const WeatherControls = memo(function WeatherControls({
       </Button>
       {checkpointsVisible && (
         <select
+          id="weather-checkpoints"
           aria-label="Weather checkpoints"
           value={selectedCheckpointId ?? ''}
           onChange={(event) =>
@@ -133,7 +139,7 @@ export const WeatherControls = memo(function WeatherControls({
               event.target.value === '' ? null : Number(event.target.value),
             )
           }
-          className="border-border bg-surface text-foreground focus-visible:outline-primary absolute top-16 left-4 z-10 h-8 w-60 max-w-[calc(100%-5rem)] rounded-lg border px-2 font-sans text-xs shadow-sm"
+          className="border-border bg-surface text-foreground focus-visible:outline-primary absolute top-16 left-4 z-10 h-9 w-60 max-w-[calc(100%-5rem)] rounded-lg border px-2 font-sans text-xs shadow-sm"
         >
           <option value="">
             Inspect a checkpoint ({route.checkpoints.length})
@@ -146,9 +152,6 @@ export const WeatherControls = memo(function WeatherControls({
           ))}
         </select>
       )}
-      <div className="pointer-events-none absolute bottom-9 left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-xl font-sans shadow-md">
-        <RiskLegend headingId="map-risk-title" compact />
-      </div>
       {point && selectedCheckpointId !== null && (
         <WeatherPopup
           point={point}

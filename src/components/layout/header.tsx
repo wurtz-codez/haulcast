@@ -3,11 +3,7 @@ import { Box } from 'lucide-react'
 export function Header() {
   return (
     <header className="border-border bg-surface z-20 flex h-16 shrink-0 items-center justify-between border-b px-4 md:px-6">
-      <a
-        href="#main"
-        className="flex items-center gap-3 rounded-md"
-        aria-label="Haulcast home"
-      >
+      <a href="#main" className="flex items-center gap-3 rounded-md">
         <span className="bg-primary flex size-9 items-center justify-center rounded-xl text-white shadow-sm">
           <Box size={19} strokeWidth={2.4} aria-hidden="true" />
         </span>
@@ -24,8 +20,8 @@ export function Header() {
       </a>
 
       <span
-        aria-label="Workspace avatar"
-        className="text-primary flex size-8 items-center justify-center rounded-full bg-[#e6f4f2] text-[10px] font-bold"
+        aria-hidden="true"
+        className="flex size-8 items-center justify-center rounded-full bg-[#e6f4f2] text-[10px] font-bold text-teal-800"
       >
         HC
       </span>

@@ -1,5 +1,5 @@
 import { AxiosError, AxiosHeaders } from 'axios'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { apiErrorMessage } from './client'
 
 test('reports API details, rate limits and network fallbacks', () => {
@@ -27,4 +27,18 @@ test('reports API details, rate limits and network fallbacks', () => {
   expect(apiErrorMessage(new AxiosError('Network error'), fallback)).toBe(
     fallback,
   )
+})
+
+test('targets a configurable versioned Django root with a single slash', async () => {
+  vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.invalid/api/v1/')
+  vi.resetModules()
+  try {
+    const { api } = await import('./client')
+    expect(api.getUri({ url: '/trips/plan/' })).toBe(
+      'https://api.example.invalid/api/v1/trips/plan/',
+    )
+  } finally {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  }
 })

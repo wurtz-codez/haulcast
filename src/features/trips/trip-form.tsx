@@ -63,7 +63,11 @@ export function TripForm({
     const message = errors[field]?.message
     return (
       message && (
-        <p id={field + '-error'} className="mt-1 text-xs text-red-700">
+        <p
+          id={field + '-error'}
+          role="alert"
+          className="mt-1 text-xs text-red-700"
+        >
           {message}
         </p>
       )
@@ -92,7 +96,7 @@ export function TripForm({
       className="border-border bg-surface space-y-3 rounded-xl border p-4 shadow-sm"
       onChange={() => plan.reset()}
       onSubmit={handleSubmit((request) => {
-        if (!originCity || !destinationCity) return
+        if (!originCity || !destinationCity || plan.isPending) return
         useRouteSelection.getState().selectRoute(null)
         plan.mutate(request, {
           onSuccess(result) {
@@ -127,6 +131,7 @@ export function TripForm({
           </label>
           <LocationSearch
             id={field}
+            selected={!!(field === 'origin' ? originCity : destinationCity)}
             value={field === 'origin' ? origin : destination}
             onSelect={(city) => {
               setValue(`${field}City`, city)

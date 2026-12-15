@@ -3,16 +3,18 @@ import type { ExpressionSpecification } from 'maplibre-gl'
 import type { Checkpoint, Risk, Route } from '@/services/api/contracts'
 
 export function checkpointRisk(point: Checkpoint): Risk {
-  return point.weather ? point.risk : 'unknown'
+  return point.weather || point.risk === 'no-travel' ? point.risk : 'unknown'
 }
 
-export function riskColor(): ExpressionSpecification {
+export function riskColor(
+  input: ExpressionSpecification = ['get', 'risk'],
+): ExpressionSpecification {
   const tokens = getComputedStyle(document.documentElement)
   const color = (level: Risk) =>
     tokens.getPropertyValue(`--color-risk-${level}`).trim()
   return [
     'match',
-    ['get', 'risk'],
+    input,
     'low',
     color('low'),
     'moderate',

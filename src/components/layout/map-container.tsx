@@ -1,6 +1,5 @@
 import type { PlannedTrip } from '@/features/trips/planned-trip'
-import { RouteLayer } from '@/features/routes/route-layer'
-import { memo, useState } from 'react'
+import { lazy, Suspense, memo, useState } from 'react'
 import { Layers2 } from 'lucide-react'
 import Map, {
   FullscreenControl,
@@ -13,6 +12,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/states/error-state'
 
+const TripMap = lazy(() => import('@/features/routes/trip-map'))
 export const MapContainer = memo(function MapContainer({
   trip,
 }: {
@@ -20,12 +20,13 @@ export const MapContainer = memo(function MapContainer({
 }) {
   const [light, setLight] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [tilesFailed, setTilesFailed] = useState(false)
   const [locateError, setLocateError] = useState(false)
 
   return (
     <section
       aria-label="Trip map"
-      className="bg-muted relative mb-22 min-w-0 flex-1 md:mb-0"
+      className="bg-muted relative isolate mb-22 min-w-0 flex-1 md:mb-0"
     >
       {failed ? (
         <div className="grid h-full place-content-center justify-items-center gap-3 p-4">
@@ -46,9 +47,14 @@ export const MapContainer = memo(function MapContainer({
           }
           onError={({ target }) => {
             if (!target?.getStyle()?.layers?.length) setFailed(true)
+            else setTilesFailed(true)
           }}
         >
-          {trip && <RouteLayer trip={trip} />}
+          {trip && (
+            <Suspense fallback={null}>
+              <TripMap trip={trip} />
+            </Suspense>
+          )}
           <NavigationControl />
           <GeolocateControl
             onError={() => setLocateError(true)}
@@ -65,15 +71,31 @@ export const MapContainer = memo(function MapContainer({
             <Layers2 size={16} aria-hidden="true" />
             Light map
           </Button>
-          {locateError && (
+          {(locateError || tilesFailed) && (
             <div
               role="alert"
-              className="bg-surface absolute top-16 left-4 z-10 max-w-[60%] rounded-lg p-3 text-sm shadow"
+              className="bg-surface absolute top-26 left-4 z-30 max-w-[60%] rounded-lg p-3 text-sm shadow"
             >
-              Location unavailable. Check browser permissions.
+              {locateError
+                ? 'Location unavailable. Check browser permissions.'
+                : 'Some map tiles are unavailable.'}
+              {!locateError && (
+                <button
+                  className="block underline"
+                  onClick={() => {
+                    setTilesFailed(false)
+                    setLight(!light)
+                  }}
+                >
+                  Try alternate map
+                </button>
+              )}
               <button
                 className="block underline"
-                onClick={() => setLocateError(false)}
+                onClick={() => {
+                  setLocateError(false)
+                  setTilesFailed(false)
+                }}
               >
                 Dismiss
               </button>

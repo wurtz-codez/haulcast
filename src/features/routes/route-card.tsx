@@ -31,7 +31,7 @@ export function RouteCard({ route, recommended, destinationZone }: Props) {
       type="button"
       aria-pressed={selected}
       onClick={() => select(route.id)}
-      className="border-border bg-surface hover:border-primary/60 aria-pressed:border-primary aria-pressed:ring-primary w-full cursor-pointer space-y-3 rounded-xl border p-4 text-left shadow-sm transition-colors aria-pressed:ring-1"
+      className="border-border bg-surface hover:border-primary/60 aria-pressed:border-primary aria-pressed:ring-primary w-full cursor-pointer space-y-1.5 rounded-xl border p-3 text-left tabular-nums shadow-sm transition-colors aria-pressed:ring-1"
     >
       <span className="flex items-start justify-between gap-2">
         <span className="text-sm font-semibold">{route.name}</span>
@@ -54,7 +54,7 @@ export function RouteCard({ route, recommended, destinationZone }: Props) {
           {reason}
         </span>
       ))}
-      <span className="flex items-center gap-2 text-sm font-medium tabular-nums">
+      <span className="flex flex-wrap items-center gap-2 text-sm font-medium tabular-nums">
         <Clock3 size={15} aria-hidden />
         {duration}
         <span className="text-muted-foreground">· {distance}</span>
@@ -62,7 +62,7 @@ export function RouteCard({ route, recommended, destinationZone }: Props) {
       <span className="text-muted-foreground block text-xs">
         Arrives {arrival}
       </span>
-      <span className="border-border block border-t pt-3 text-xs font-medium">
+      <span className="border-border block border-t pt-2 text-xs font-medium">
         Average risk ·{' '}
         {summary.average_risk === null
           ? 'Unknown'

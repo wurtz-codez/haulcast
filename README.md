@@ -2,7 +2,7 @@
 
 A driver planning a trip needs to know what conditions to expect **when the truck reaches each stretch of road**. This React and Django project will compare three routes using forecast weather, departure time, load weight and travel duration.
 
-**Status — frontend demo.** You can search for cities and plan a trip using mock routes and forecasts. The workflow below describes the intended full app. See [IMPLEMENTATION.md](./IMPLEMENTATION.md) for algorithms, API contracts and acceptance tests.
+**Status — frontend demo.** You can search for cities and plan a trip using mock routes and forecasts. The workflow below describes the intended full app. See [FRONTEND.md](./FRONTEND.md) for the frontend API contract.
 
 ## Driver workflow
 
@@ -83,3 +83,5 @@ Keep the two Markdown files together at the repository root. Plan for a `fronten
 ## Scope and limitations
 
 Forecasts are estimates. Sample spacing can miss local hazards, and routing providers may return fewer than three distinct alternatives. Show coverage gaps explicitly. Confirm truck restrictions separately before claiming truck-specific routing. The assignment covers weather-based comparison and does not require live navigation, driver accounts or trip history.
+
+Run `npx playwright install chromium` once, then `npm run test:e2e` for desktop and mobile trip journeys. The suite uses a local map style with real MapLibre rendering and mock trip data. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an existing compatible Chromium binary.

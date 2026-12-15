@@ -40,3 +40,92 @@ export const tripRequestSchema = z
       message: 'Choose a different destination.',
     },
   ) satisfies z.ZodType<TripRequest>
+
+const risk = z.enum([
+  'low',
+  'moderate',
+  'high',
+  'severe',
+  'no-travel',
+  'unknown',
+])
+const instant = z.iso.datetime({ offset: true })
+const line = z.object({
+  type: z.literal('LineString'),
+  coordinates: z.array(z.array(z.number()).min(2)).min(2),
+})
+const checkpoint = coordinates
+  .extend({
+    distance_miles: z.number().nonnegative(),
+    eta_utc: instant,
+    weather: z
+      .object({
+        forecast_time: instant,
+        wind_mph: z.number().nonnegative(),
+        rain_in_hr: z.number().nonnegative(),
+        snow_in_hr: z.number().nonnegative(),
+      })
+      .nullable()
+      .catch(null),
+    risk: risk.catch('unknown'),
+    reasons: z.array(z.string()).default([]),
+  })
+  .transform((point) =>
+    point.weather || point.risk === 'no-travel'
+      ? point
+      : {
+          ...point,
+          risk: 'unknown' as const,
+          reasons: point.reasons.length
+            ? point.reasons
+            : ['Forecast unavailable'],
+        },
+  )
+const route = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  geometry: line,
+  distance_miles: z.number().positive(),
+  duration_seconds: z.number().nonnegative(),
+  arrival_utc: instant,
+  checkpoints: z.array(checkpoint),
+  segments: z.array(
+    z.object({
+      start_index: z.int().nonnegative(),
+      end_index: z.int().nonnegative(),
+      geometry: line,
+      miles: z.number().nonnegative(),
+      risk: risk.catch('unknown'),
+    }),
+  ),
+  summary: z.object({
+    miles_by_level: z.record(
+      risk.exclude(['unknown']),
+      z.number().nonnegative(),
+    ),
+    unknown_miles: z.number().nonnegative(),
+    average_risk: z.number().nullable(),
+    eligible: z.boolean(),
+    exclusion_reasons: z.array(z.string()).default([]),
+  }),
+})
+export const tripResponseSchema = z.object({
+  trip_id: z.string().min(1),
+  routes: z.array(route),
+  recommended_route_id: z.string().nullable().default(null),
+  explanation: z.string().default(''),
+  warnings: z.array(z.string()).default([]),
+  forecast_updated_at: instant,
+})
+export const heatmapSchema = z.object({
+  trip_id: z.string(),
+  grid_id: z.string(),
+  cells: z.array(coordinates.extend({ id: z.string() })),
+  frames: z.array(
+    z.object({
+      hour: z.int().min(0).max(48),
+      forecast_time: instant,
+      risks: z.array(risk.catch('unknown')),
+    }),
+  ),
+})

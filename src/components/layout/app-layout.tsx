@@ -1,20 +1,29 @@
-import { useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useState } from 'react'
 import {
   RouteComparison,
   TripSummary,
 } from '@/features/routes/route-comparison'
 import type { PlannedTrip } from '@/features/trips/planned-trip'
-import { TripForm } from '@/features/trips/trip-form'
+import { LoadingSkeleton } from '@/components/states/loading-skeleton'
+import { useForecast } from '@/stores/forecast'
 import { useRouteSelection } from '@/stores/route-selection'
 import { Header } from './header'
 import { MapContainer } from './map-container'
 import { MobileBottomSheet } from './mobile-bottom-sheet'
 import { Sidebar } from './sidebar'
 
+const TripForm = lazy(() =>
+  import('@/features/trips/trip-form').then((m) => ({ default: m.TripForm })),
+)
+
 export function AppLayout() {
   const [trip, setTrip] = useState<PlannedTrip | null>(null)
   const [editing, setEditing] = useState(true)
   const comparison = editing ? null : trip
+
+  useLayoutEffect(() => {
+    if (editing && trip) document.getElementById('origin')?.focus()
+  }, [editing, trip])
 
   function showTrip(next: PlannedTrip) {
     const { routes, recommended_route_id } = next.result
@@ -25,6 +34,7 @@ export function AppLayout() {
       routes.find((route) => route.summary.eligible) ??
       routes[0]
     useRouteSelection.getState().selectRoute(initial?.id ?? null)
+    useForecast.getState().reset()
     setTrip(next)
     setEditing(false)
   }
@@ -32,7 +42,7 @@ export function AppLayout() {
   return (
     <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden">
       <Header />
-      <main id="main" className="relative flex min-h-0 flex-1">
+      <main tabIndex={-1} id="main" className="relative flex min-h-0 flex-1">
         <MobileBottomSheet comparison={comparison}>
           <div hidden={!!comparison}>
             {trip && (
@@ -44,18 +54,15 @@ export function AppLayout() {
               </div>
             )}
             <Sidebar>
-              <TripForm onPlanned={showTrip} onClear={() => setTrip(null)} />
+              <Suspense fallback={<LoadingSkeleton />}>
+                <TripForm onPlanned={showTrip} onClear={() => setTrip(null)} />
+              </Suspense>
             </Sidebar>
           </div>
           {comparison && (
             <RouteComparison
               trip={comparison}
-              onEdit={() => {
-                setEditing(true)
-                requestAnimationFrame(() =>
-                  document.getElementById('origin')?.focus(),
-                )
-              }}
+              onEdit={() => setEditing(true)}
             />
           )}
         </MobileBottomSheet>

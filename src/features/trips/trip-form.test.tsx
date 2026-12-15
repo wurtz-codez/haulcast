@@ -18,6 +18,11 @@ import { departureOptions } from './trip-schema'
 const map = {
   fitBounds: vi.fn(),
   getMap: () => map,
+  getSource: vi.fn(),
+  getLayer: vi.fn(() => true),
+  getStyle: () => ({ layers: [{ id: 'labels', type: 'symbol' }] }),
+  moveLayer: vi.fn(),
+  setFeatureState: vi.fn(),
   getCanvas: () => document.createElement('canvas'),
   on: vi.fn(),
   off: vi.fn(),
@@ -63,13 +68,14 @@ afterEach(() => {
 afterAll(() => server.close())
 
 test('selects search results and submits a trip to the mock API', async () => {
+  map.getSource.mockReturnValue({})
   const submitRequest = vi.spyOn(api, 'post')
   render(
     <QueryClientProvider client={new QueryClient()}>
       <AppLayout />
     </QueryClientProvider>,
   )
-  const origin = screen.getByLabelText('Starting point')
+  const origin = await screen.findByLabelText('Starting point')
   const destination = screen.getByLabelText('Destination')
   const submit = screen.getByRole('button', { name: 'Plan route' })
 
@@ -112,22 +118,40 @@ test('selects search results and submits a trip to the mock API', async () => {
   fireEvent.click(submit)
   expect(await screen.findByText(/Finding routes/)).toBeVisible()
   expect(await screen.findByText('3 routes found')).toBeVisible()
-  expect(submitRequest).toHaveBeenCalledWith('/trips/plan/', {
-    origin: { lat: 41.8781, lng: -87.6298 },
-    destination: { lat: 32.7767, lng: -96.797 },
-    departure_time: '2026-12-20T08:00:00-06:00',
-    origin_timezone: 'America/Chicago',
-    load_weight_lbs: 0,
-    interval_miles: 50,
-  })
+  expect(submitRequest).toHaveBeenCalledWith(
+    '/trips/plan/',
+    {
+      origin: { lat: 41.8781, lng: -87.6298 },
+      destination: { lat: 32.7767, lng: -96.797 },
+      departure_time: '2026-12-20T08:00:00-06:00',
+      origin_timezone: 'America/Chicago',
+      load_weight_lbs: 0,
+      interval_miles: 50,
+    },
+    { signal: expect.any(AbortSignal) },
+  )
 
+  expect(await screen.findByTestId('corridor-risk')).toBeInTheDocument()
+  expect(map.moveLayer).toHaveBeenCalledWith('corridor-risk', 'labels')
+  const cellCount = map.setFeatureState.mock.calls.length
+  expect(cellCount).toBeGreaterThan(100)
+  const sync = map.on.mock.calls.find(([event]) => event === 'sourcedata')![1]
+  sync({ sourceId: 'corridor-grid' })
+  expect(map.setFeatureState).toHaveBeenCalledTimes(cellCount)
+  map.getSource.mockReturnValue({})
+  sync({ sourceId: 'corridor-grid' })
+  expect(map.setFeatureState).toHaveBeenCalledTimes(cellCount * 2)
   const ids = screen.getByTestId('routes').getAttribute('data-ids')!.split(',')
   expect(ids).toHaveLength(3)
   expect(screen.getByRole('img', { name: /Origin · Chicago/ })).toBeVisible()
   expect(
     screen.getByRole('img', { name: /Destination · Dallas/ }),
   ).toBeVisible()
-  const cards = screen.getAllByRole('button', { name: /Average risk/ })
+  const ordered = screen.getAllByRole('button', { name: /Average risk/ })
+  expect(ordered[0]).toHaveTextContent('Recommended')
+  const cards = ['I-44', 'I-40', 'I-35'].map((name) =>
+    ordered.find((card) => card.textContent?.includes(name))!,
+  )
   expect(cards).toHaveLength(3)
   expect(cards[0]).toHaveTextContent('I-44 via St. Louis')
   expect(cards[0]).toHaveTextContent('17h 38m')
@@ -308,4 +332,62 @@ test('inspects weather by keyboard and map, clears stale selections and keeps th
     JSON.stringify([other.checkpoints[1].lng, other.checkpoints[1].lat]),
   )
   expect(map.fitBounds).toHaveBeenCalledTimes(1)
+})
+
+test('handles no city matches, a service failure and successful recovery', async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AppLayout />
+    </QueryClientProvider>,
+  )
+  const origin = await screen.findByLabelText('Starting point')
+  fireEvent.change(origin, { target: { value: 'not a real city' } })
+  expect(await screen.findByText('No matching cities.')).toBeVisible()
+  server.use(...createHandlers('server-error', 0))
+  fireEvent.change(origin, { target: { value: 'spring' } })
+  expect(
+    await screen.findByText('City search is temporarily unavailable.'),
+  ).toBeVisible()
+  expect(origin).toHaveValue('spring')
+  server.resetHandlers(...createHandlers('', 0))
+  fireEvent.change(origin, { target: { value: 'springfield' } })
+  expect(await screen.findAllByRole('option')).toHaveLength(2)
+  fireEvent.keyDown(origin, { key: 'Escape' })
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
+
+test('blocks duplicate submissions and aborts a pending plan when the inputs change', async () => {
+  server.use(...createHandlers('', 0))
+  const submitRequest = vi
+    .spyOn(api, 'post')
+    .mockImplementation(() => new Promise(() => {}))
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AppLayout />
+    </QueryClientProvider>,
+  )
+  const origin = await screen.findByLabelText('Starting point')
+  fireEvent.change(origin, { target: { value: 'chi' } })
+  fireEvent.click(await screen.findByRole('option', { name: /Chicago/ }))
+  fireEvent.change(screen.getByLabelText('Destination'), {
+    target: { value: 'dal' },
+  })
+  fireEvent.click(await screen.findByRole('option', { name: /Dallas/ }))
+  fireEvent.change(screen.getByLabelText('Departure date and time'), {
+    target: { value: '2026-12-20T08:00' },
+  })
+  const load = screen.getByLabelText('Cargo weight (lb)')
+  fireEvent.change(load, { target: { value: '25' } })
+  const submit = screen.getByRole('button', { name: 'Plan route' })
+  fireEvent.click(submit)
+  expect(await screen.findByText(/Finding routes/)).toBeVisible()
+  expect(submit).toBeDisabled()
+  fireEvent.click(submit)
+  expect(submitRequest).toHaveBeenCalledTimes(1)
+  fireEvent.change(load, { target: { value: '30' } })
+  expect(submitRequest.mock.calls[0][2]?.signal?.aborted).toBe(true)
+  expect(load).toHaveValue(30)
+  expect(
+    await screen.findByRole('button', { name: 'Plan route' }),
+  ).toBeEnabled()
 })

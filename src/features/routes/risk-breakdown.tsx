@@ -13,7 +13,7 @@ const levels = [
 export function RiskBreakdown({ summary }: { summary: RiskSummary }) {
   const miles = { ...summary.miles_by_level, unknown: summary.unknown_miles }
   return (
-    <span className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs tabular-nums">
+    <span className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs tabular-nums">
       <span
         aria-hidden="true"
         className="bg-muted col-span-2 mb-1 flex h-2 overflow-hidden rounded-full"
@@ -35,7 +35,7 @@ export function RiskBreakdown({ summary }: { summary: RiskSummary }) {
       {levels.map((level) => (
         <span
           key={level}
-          className="flex flex-wrap items-center justify-between"
+          className="flex flex-wrap items-center justify-between gap-x-1"
         >
           <RiskBadge level={level} className="bg-transparent p-0" />
           <span>

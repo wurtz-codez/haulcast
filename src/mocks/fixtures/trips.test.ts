@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { createTrip } from './trips'
+import { createTrip, createHeatmap } from './trips'
 import { locations } from './locations'
 
 test.each([10, 25, 50] as const)(
@@ -45,3 +45,38 @@ test.each([10, 25, 50] as const)(
     }
   },
 )
+
+test('shares one grid across routes and produces coherent, repeatable hourly risk', () => {
+  const request = {
+    origin: locations[0],
+    destination: locations[1],
+    departure_time: '2026-12-20T08:00:00-06:00',
+    origin_timezone: 'America/Chicago',
+    load_weight_lbs: 35000,
+    interval_miles: 25 as const,
+  }
+  const trip = createTrip(request, false, false)
+  const before = structuredClone(trip)
+  const { cells, frames } = createHeatmap(trip, request, false, 0, 48)
+  expect(new Set(cells.map((c) => c.id)).size).toBe(cells.length)
+  const duplicated = { ...trip, routes: [...trip.routes, ...trip.routes] }
+  expect(createHeatmap(duplicated, request, false, 20, 22).frames).toEqual(
+    frames.slice(20, 23),
+  )
+  expect(new Set(frames.flatMap((f) => f.risks))).toEqual(
+    new Set(['low', 'moderate', 'high', 'severe', 'no-travel', 'unknown']),
+  )
+  for (const [hour, frame] of frames.entries()) {
+    expect(frame.hour).toBe(hour)
+    expect(Date.parse(frame.forecast_time)).toBe(
+      Date.parse(request.departure_time) + hour * 3600000,
+    )
+    if (!hour) continue
+    const changes = frame.risks.filter(
+      (risk, i) => risk !== frames[hour - 1].risks[i],
+    ).length
+    expect(changes).toBeGreaterThan(0)
+    expect(changes).toBeLessThan(cells.length / 3)
+  }
+  expect(trip).toEqual(before)
+})
