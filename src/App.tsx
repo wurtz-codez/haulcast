@@ -1,3 +1,5 @@
+import { AppLayout } from '@/components/layout/app-layout'
+
 export default function App() {
-  return <main className="min-h-svh" />
+  return <AppLayout />
 }

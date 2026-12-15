@@ -3,6 +3,19 @@
 
 @theme {
   --font-sans: 'Inter Variable', Inter, sans-serif;
+  --color-primary: #008577;
+  --color-foreground: #102a43;
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-border: #e2e8f0;
+  --color-muted: #f1f5f9;
+  --color-muted-foreground: #64748b;
+  --color-risk-low: #22c55e;
+  --color-risk-moderate: #eab308;
+  --color-risk-high: #f97316;
+  --color-risk-severe: #ef4444;
+  --color-risk-no-travel: #7e22ce;
+  --color-risk-unknown: #94a3b8;
 }
 
 :root {
@@ -11,6 +24,24 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  color: #102a43;
+  background: #f8fafc;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 2px solid #008577;
+  outline-offset: 2px;
 }
 
 body {
