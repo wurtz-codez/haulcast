@@ -24,3 +24,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Optional MD files
+IMPLEMENTATION.md
+ROADMAP.md
