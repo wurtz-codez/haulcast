@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setupServer } from 'msw/node'
@@ -6,8 +7,9 @@ import { createHandlers } from '@/mocks/handlers'
 import { api } from '@/services/api/client'
 import { AppLayout } from '@/components/layout/app-layout'
 import type { ReactNode } from 'react'
-import type { FeatureCollection } from 'geojson'
+import type { FeatureCollection, LineString, Point } from 'geojson'
 import { useRouteSelection } from '@/stores/route-selection'
+import { RouteLayer } from '@/features/routes/route-layer'
 import { RouteComparison } from '@/features/routes/route-comparison'
 import { createTrip } from '@/mocks/fixtures/trips'
 import { locations } from '@/mocks/fixtures/locations'
@@ -29,14 +31,19 @@ vi.mock('react-map-gl/maplibre', () => ({
   ScaleControl: () => null,
   Marker: ({ children }: { children: ReactNode }) => children,
   Source: ({
+    id,
     data,
     children,
   }: {
-    data: FeatureCollection
+    id: string
+    data: FeatureCollection<LineString | Point>
     children: ReactNode
   }) => (
     <div
-      data-testid="routes"
+      data-testid={id === 'trip-routes' ? 'routes' : id}
+      data-geometry={JSON.stringify(
+        data.features[1]?.geometry.coordinates.slice(0, 2),
+      )}
       data-ids={data.features.map((f) => f.properties?.routeId).join(',')}
     >
       {children}
@@ -223,4 +230,82 @@ test('shows partial and blocked results without inventing a recommendation', () 
   expect(screen.getByText('Excluded')).toBeVisible()
   expect(screen.queryByText('Recommended')).toBeNull()
   expect(screen.getByText(route.name)).toBeVisible()
+})
+
+test('inspects weather by keyboard and map, clears stale selections and keeps the camera', async () => {
+  const [origin, destination] = locations
+  const request = {
+    origin,
+    destination,
+    departure_time: '2026-12-20T08:00:00-06:00',
+    origin_timezone: origin.zone,
+    load_weight_lbs: 35000,
+    interval_miles: 10 as const,
+  }
+  const result = createTrip(request, false, true)
+  const route = result.routes.find((r) => r.summary.unknown_miles > 0)!
+  const other = result.routes.find((r) => r.id !== route.id)!
+  useRouteSelection.getState().selectRoute(route.id)
+  map.on.mockClear()
+  map.fitBounds.mockClear()
+  render(<RouteLayer trip={{ origin, destination, request, result }} />)
+  const list = screen.getByRole('combobox', { name: 'Weather checkpoints' })
+  expect(within(list).getAllByRole('option')).toHaveLength(
+    route.checkpoints.length + 1,
+  )
+  const popup = () =>
+    screen.queryByRole('region', { name: 'Checkpoint weather' })
+  const missing = route.checkpoints.findIndex((c) => !c.weather)
+  const user = userEvent.setup()
+  list.focus()
+  await user.selectOptions(list, String(missing))
+  expect(popup()).toHaveTextContent('Unknown')
+  expect(popup()).toHaveTextContent('Forecast unavailable')
+  await user.keyboard('{Escape}')
+  expect(list).toHaveFocus()
+  expect(popup()).toBeNull()
+  const click = map.on.mock.calls.find(([event]) => event === 'click')![2]
+  act(() =>
+    click({
+      features: [
+        { properties: { index: 1 } },
+        { properties: { routeId: other.id } },
+      ],
+    }),
+  )
+  const point = route.checkpoints[1]
+  for (const value of [
+    'Checkpoint 2',
+    '10 mi from origin',
+    'ForecastDec 20, 8:00 AM CST',
+    'ETADec 20, 8:11 AM CST',
+    '35,000 lb',
+    point.weather!.wind_mph + ' mph',
+    point.weather!.rain_in_hr + ' in/hr',
+    point.weather!.snow_in_hr + ' in/hr',
+    ...point.reasons,
+  ])
+    expect(popup()).toHaveTextContent(value)
+  fireEvent.pointerDown(document.body)
+  expect(popup()).toBeNull()
+  fireEvent.change(list, { target: { value: '2' } })
+  fireEvent.click(screen.getByLabelText('Close weather'))
+  expect(popup()).toBeNull()
+  const toggle = screen.getByRole('button', { name: 'Checkpoints' })
+  fireEvent.click(toggle)
+  expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  expect(list).not.toBeInTheDocument()
+  fireEvent.click(toggle)
+  fireEvent.change(screen.getByLabelText('Weather checkpoints'), {
+    target: { value: '4' },
+  })
+  fireEvent.click(
+    screen.getByRole('button', { name: new RegExp('Select ' + other.name) }),
+  )
+  expect(popup()).toBeNull()
+  expect(screen.getByTestId('weather-points')).toHaveAttribute(
+    'data-geometry',
+    JSON.stringify([other.checkpoints[1].lng, other.checkpoints[1].lat]),
+  )
+  expect(map.fitBounds).toHaveBeenCalledTimes(1)
 })

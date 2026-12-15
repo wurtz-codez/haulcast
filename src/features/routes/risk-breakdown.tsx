@@ -23,6 +23,10 @@ export function RiskBreakdown({ summary }: { summary: RiskSummary }) {
             key={level}
             style={{
               flexGrow: miles[level],
+              backgroundImage:
+                level === 'unknown'
+                  ? 'repeating-linear-gradient(135deg, transparent 0 3px, #ffffff80 3px 5px)'
+                  : undefined,
               backgroundColor: `var(--color-risk-${level})`,
             }}
           />

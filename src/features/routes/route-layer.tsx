@@ -6,15 +6,21 @@ import { Layer, Marker, Source, useMap } from 'react-map-gl/maplibre'
 import { useRouteSelection } from '@/stores/route-selection'
 import type { PlannedTrip } from '@/features/trips/planned-trip'
 
+import { CheckpointLayer } from './checkpoint-layer'
+import { WeatherControls } from './weather-controls'
 import { routeMetrics } from './route-metrics'
 
 const hitLayer = 'route-hit'
+const interactive = ['checkpoints', hitLayer]
 const rounded = { 'line-cap': 'round', 'line-join': 'round' } as const
 
 export function RouteLayer({ trip }: { trip: PlannedTrip }) {
   const { current: map } = useMap()
   const selected = useRouteSelection((state) => state.selectedRouteId)
   const select = useRouteSelection((state) => state.selectRoute)
+  const active = trip.result.routes.find((route) => route.id === selected)
+  const inspect = useRouteSelection((state) => state.selectCheckpoint)
+  const [hoveredPoint, setHoveredPoint] = useState<number | null>(null)
   const labels = useMemo(
     () =>
       trip.result.routes.map((route) => {
@@ -43,7 +49,14 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
   useEffect(() => {
     if (!map || !data.features.length) return
     const [west, south, east, north] = bbox(data)
-    map.fitBounds([west, south, east, north], { padding: 55, duration: 0 })
+    const inset = Math.min(
+      115,
+      Math.floor(map.getMap().getCanvas().clientHeight / 4),
+    )
+    map.fitBounds([west, south, east, north], {
+      padding: { top: inset, bottom: inset, left: 45, right: 45 },
+      duration: 0,
+    })
   }, [map, data])
 
   useEffect(() => {
@@ -51,27 +64,30 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
     const native = map.getMap()
     const canvas = native.getCanvas()
     function click(event: MapLayerMouseEvent) {
-      const id = event.features?.[0]?.properties.routeId
+      const { index, routeId: id } = event.features?.[0]?.properties ?? {}
+      if (typeof index === 'number') return inspect(index)
       if (typeof id === 'string') select(id)
     }
     function hover(event: MapLayerMouseEvent) {
       canvas.style.cursor = 'pointer'
+      setHoveredPoint(event.features?.[0]?.properties.index ?? null)
       setHovered(event.features?.[0]?.properties.routeId ?? null)
     }
     function leave() {
       canvas.style.cursor = ''
+      setHoveredPoint(null)
       setHovered(null)
     }
-    native.on('click', hitLayer, click)
-    native.on('mousemove', hitLayer, hover)
-    native.on('mouseleave', hitLayer, leave)
+    native.on('click', interactive, click)
+    native.on('mousemove', interactive, hover)
+    native.on('mouseleave', interactive, leave)
     return () => {
-      native.off('click', hitLayer, click)
-      native.off('mousemove', hitLayer, hover)
-      native.off('mouseleave', hitLayer, leave)
+      native.off('click', interactive, click)
+      native.off('mousemove', interactive, hover)
+      native.off('mouseleave', interactive, leave)
       canvas.style.cursor = ''
     }
-  }, [map, select])
+  }, [map, select, inspect])
 
   return (
     <>
@@ -104,7 +120,7 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
           type="line"
           layout={rounded}
           filter={['==', ['get', 'routeId'], selected ?? '']}
-          paint={{ 'line-color': '#008577', 'line-width': 6 }}
+          paint={{ 'line-color': '#102a43', 'line-width': 8 }}
         />
         <Layer
           id={hitLayer}
@@ -112,8 +128,19 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
           paint={{ 'line-width': 18, 'line-opacity': 0 }}
         />
       </Source>
+      {active && (
+        <>
+          <CheckpointLayer route={active} hovered={hoveredPoint} />
+          <WeatherControls route={active} request={trip.request} />
+        </>
+      )}
       {labels.map(({ route, longitude, latitude, duration, distance }) => (
-        <Marker key={route.id} longitude={longitude} latitude={latitude}>
+        <Marker
+          offset={[0, -24]}
+          key={route.id}
+          longitude={longitude}
+          latitude={latitude}
+        >
           <button
             type="button"
             aria-pressed={selected === route.id}

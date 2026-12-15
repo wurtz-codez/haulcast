@@ -61,6 +61,9 @@ export function assessWeather(
     snow > 3 ? 4 : snow >= 2 ? 3 : snow >= 1 ? 2 : snow >= 0.5 ? 1 : 0
   const score = Math.max(windScore, rainScore, snowScore)
   const reasons = [
+    ...(score === 0
+      ? ['Wind, rain and snow are below elevated risk thresholds.']
+      : []),
     ...(windScore === score && score > 0
       ? [`Wind ${wind} mph at ${weight} lb`]
       : []),
