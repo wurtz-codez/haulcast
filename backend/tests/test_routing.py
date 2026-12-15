@@ -73,7 +73,11 @@ def test_plan(client, api, n):
         assert r["distance_miles"] == pytest.approx(160934 / 1609.344)
         assert r["duration_seconds"] == 7200
         assert r["arrival_utc"] == "2027-03-14T09:30:00Z"
-        assert r["segments"][0]["geometry"] == r["geometry"]
+        assert len(r["segments"]) == 4
+        assert all(
+            xy in [v for seg in r["segments"] for v in seg["geometry"]["coordinates"]]
+            for xy in r["geometry"]["coordinates"]
+        )
         assert all(p["weather"] is None and p["risk"] == "unknown" for p in r["checkpoints"])
         assert r["summary"]["unknown_miles"] == r["distance_miles"]
         assert not any(r["summary"]["miles_by_level"].values())

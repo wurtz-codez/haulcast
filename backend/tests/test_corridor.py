@@ -113,7 +113,7 @@ def test_independent_live_heatmap_keeps_public_fallback(client, settings, monkey
     settings.HAULCAST_ROUTING_PROVIDER = "tomtom"
     settings.HAULCAST_WEATHER_PROVIDER = "disabled"
     departure = datetime(2027, 1, 1, tzinfo=UTC)
-    route = Route("a", "Route A", tuple(ROADS[0]), 1000000, 3600, departure, (), (), (), ())
+    route = Route("a", "Route A", tuple(ROADS[0]), 1500000, 3600, departure, (), (), (), ())
     monkeypatch.setattr(planner.tomtom, "calculate", lambda request: ([route], []))
     payload = dict(
         origin=dict(lat=41.88, lng=-87.63),
@@ -126,7 +126,7 @@ def test_independent_live_heatmap_keeps_public_fallback(client, settings, monkey
     response = client.post("/api/v1/trips/plan/", payload, content_type="application/json")
     trip = response.json()
     assert response.status_code == 200 and trip["recommended_route_id"] is None
-    assert len(trip["routes"][0]["checkpoints"]) == 2
+    assert len(trip["routes"][0]["checkpoints"]) == 95
     base = f"/api/v1/trips/{trip['trip_id']}/heatmap/"
     from concurrent.futures import ThreadPoolExecutor
 

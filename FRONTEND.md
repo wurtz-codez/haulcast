@@ -48,11 +48,11 @@ Return a new immutable trip snapshot with HTTP 200. The client uses the ID as th
 | Segment    | Zero-based checkpoint indices `start_index`, `end_index`, road-following LineString `geometry`, segment `miles` and `risk`                                                                  |
 | Summary    | `miles_by_level` object with all five known risk keys, separate `unknown_miles`, `average_risk` number from 1 to 5 or null, `eligible` boolean, `exclusion_reasons` string array            |
 
-Risk values are `low`, `moderate`, `high`, `severe`, `no-travel` and `unknown`. Preserve No Travel where known. Mark gaps Unknown and report incomplete coverage on the segment and summary too. The server owns all classifications and eligibility. Mileage must sum to the route distance. Return zero to three alternatives, including excluded routes, and explain missing results. Supply a null recommendation when none qualify. The UI compares the named recommendation to another eligible route in response order. The response has no runner-up identifier.
+The server owns low, moderate, high, severe, no-travel and unknown classifications. All zero to three alternatives remain selectable. The optional runner_up_route_id identifies the second eligible route. Show the server explanation for that comparison. Older fixtures retain their comparison in response order.
 
 ### Routing before weather assessment
 
-Live TomTom plans currently have two road endpoint checkpoints. When Open-Meteo is enabled, each endpoint can carry weather at its own ETA. Wind is instantaneous at the ETA. The forecast_time identifies the UTC end of the preceding precipitation hour. The oldest retrieval time among displayed observations becomes forecast_updated_at. When all weather is missing, forecast_updated_at is null and forecast controls are hidden. Missing observations remain null. Weather availability alone never makes a route eligible. Both endpoints keep unknown risk. A single unknown segment covers the original LineString. All mileage is unknown, known buckets are zero, average and recommendation are null and routes are ineligible for weather comparison. The heatmap returns empty cells and frames for this trip until expiration. A fixture forecast continues to carry a real timestamp.
+Live plans sample the road at the selected interval. Wind matches the ETA and forecast_time marks the precipitation hour end. A partial observation can have null weather and a conclusive No Travel reason. forecast_updated_at records the oldest used retrieval. Live heatmap cells and frames are empty unless the server enables approved storage.
 
 ## Corridor forecast
 
@@ -76,7 +76,7 @@ Live TomTom plans currently have two road endpoint checkpoints. When Open-Meteo 
 }
 ```
 
-This shortened example illustrates a single frame. Return one unique center per cell of a regular longitude/latitude grid across the union of the corridors. Keep the grid ID, coordinates and cell order identical across batches. A frame's risk array aligns by index. Report missing coverage explicitly as unknown. Missing, misaligned and entirely unknown frames are unavailable. The current shape repeats centers in every batch and conveys no explicit cell dimensions. The client infers spacing from adjacent coordinates. An irregular grid or a metadata-only response would require a coordinated contract update.
+Each risk array follows stable cell order. Optional latitude_spacing and longitude_spacing give live cell dimensions in degrees, including single-row grids. Recorded fixtures infer pitch from adjacent centers. Entirely unknown or misaligned frames are unavailable.
 
 ## Errors
 

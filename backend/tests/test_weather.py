@@ -241,12 +241,13 @@ def test_expired_provider_window(provider):
     provider[0].assert_not_called()
 
 
-def test_live_plan_pending_risk(provider, client, settings, monkeypatch):
+def test_live_plan_risk(provider, client, settings, monkeypatch):
     from services import tomtom
     from services.routing import Route
 
     settings.HAULCAST_ROUTING_PROVIDER = "tomtom"
     settings.HAULCAST_WEATHER_PROVIDER = "openmeteo"
+    B = Coordinate(41.90, -87.60)
     routes = [
         Route(k, k, ((A.lng, A.lat), (B.lng, B.lat)), 3000, seconds, START, (), (), (), ())
         for k, seconds in [("A", 3600), ("B", 5400)]
@@ -268,12 +269,12 @@ def test_live_plan_pending_risk(provider, client, settings, monkeypatch):
         return response.json()
 
     result = plan()
-    assert result["recommended_route_id"] is None and result["forecast_updated_at"]
+    assert result["recommended_route_id"] == "A" and result["forecast_updated_at"]
     assert [r["checkpoints"][-1]["weather"]["wind_mph"] for r in result["routes"]] == [1, 1.5]
     assert all(
-        r["summary"]["average_risk"] is None
-        and not r["summary"]["eligible"]
-        and r["segments"][0]["risk"] == "unknown"
+        r["summary"]["average_risk"] == 2
+        and r["summary"]["eligible"]
+        and r["segments"][0]["risk"] == "moderate"
         for r in result["routes"]
     )
     payload["load_weight_lbs"] = 30000
@@ -291,3 +292,34 @@ def test_failed_batch_releases_cache_lock(provider):
     assert run(A).observations == [None]
     assert run(A).observations[0] is not None
     assert mock.await_count == 2
+
+
+def test_known_precipitation_survives_missing_showers():
+    from services.risk import classify
+
+    data = row()
+    data["hourly"]["rain"][0] = 1.001
+    data["hourly"]["showers"][0] = None
+    observation = openmeteo.parse(data, [A])[A].lookup(START, partial=True)
+    assert observation.payload() is None
+    assert classify(observation, 0).level == "no-travel"
+
+
+def test_quota_preserves_all_checkpoints(provider, monkeypatch, settings):
+    from services import planner
+    from services.routing import Route
+
+    settings.HAULCAST_ROUTING_PROVIDER = "tomtom"
+    settings.HAULCAST_WEATHER_PROVIDER = "openmeteo"
+    settings.WEATHER_BATCH_SIZE = 1
+    settings.WEATHER_MAX_CONCURRENCY = 1
+    provider[1].eval.side_effect = [0, 60, 60]
+    route = Route(
+        "A", "A", ((A.lng, A.lat), (A.lng, A.lat + 0.25)), 28000, 1800, START, (), (), (), ()
+    )
+    monkeypatch.setattr(planner.tomtom, "calculate", lambda request: ([route], []))
+    result = planner.plan_trip(dict(departure_time=START, interval_miles=10, load_weight_lbs=0))
+    points = result["routes"][0]["checkpoints"]
+    assert [p["risk"] for p in points] == ["moderate", "unknown", "unknown"]
+    assert points[1]["distance_miles"] == 10
+    assert "Weather quota reached." in result["warnings"] and result["recommended_route_id"] is None

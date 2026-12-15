@@ -59,6 +59,15 @@ try {
     const response = await result
     await response.finished()
     console.log('Browser trip HTTP ms', Math.round(performance.now() - start))
+    const raw = await response.body()
+    console.log(
+      'bytes',
+      raw.length,
+      'wire',
+      (await response.request().sizes()).responseBodySize,
+      'geometry',
+      JSON.stringify(JSON.parse(raw).routes.map((r) => r.geometry)).length,
+    )
     return response
   }
   if (!live) {
@@ -73,14 +82,15 @@ try {
     await swap.click()
     await expect(page.locator('#departure-zone')).toHaveText('America/Chicago')
   }
-  const dallas = await select(destination, 'Dallas')
+  const city = live ? 'Milwaukee' : 'Dallas'
+  const selectedDestination = await select(destination, city)
   await expect(
-    page.getByRole('img', { name: /Destination · Dallas/ }),
+    page.getByRole('img', { name: new RegExp('Destination · ' + city) }),
   ).toBeVisible()
   const res = await plan()
   expect(res.request().postDataJSON()).toMatchObject({
     origin: chicago,
-    destination: dallas,
+    destination: selectedDestination,
     origin_timezone: 'America/Chicago',
   })
   const trip = await res.json()
@@ -92,18 +102,31 @@ try {
     const weather = process.env.HAULCAST_WEATHER_PROVIDER === 'openmeteo'
     if (weather) {
       expect(trip.forecast_updated_at).toBeTruthy()
-      expect(trip.recommended_route_id).toBeNull()
+      expect(
+        trip.routes.find((r) => r.id === trip.recommended_route_id)?.summary
+          .eligible,
+      ).toBe(true)
+      console.log(trip.explanation, trip.recommended_route_id)
       for (const r of trip.routes) {
         for (const p of r.checkpoints) {
           expect(p.weather).toBeTruthy()
-          expect(p.risk).toBe('unknown')
+          expect(p.risk).not.toBe('unknown')
           expect(Date.parse(p.weather.forecast_time)).toEqual(
             Math.ceil(Date.parse(p.eta_utc) / 3600000) * 3600000,
           )
         }
+        expect(r.checkpoints.length).toBe(Math.ceil(r.distance_miles / 25) + 1)
+        expect(r.segments.length).toBe(r.checkpoints.length - 1)
+        expect(
+          Object.values(r.summary.miles_by_level).reduce((s, v) => s + v, 0) +
+            r.summary.unknown_miles,
+        ).toBeCloseTo(r.distance_miles, 8)
         console.log(
-          r.id,
-          r.checkpoints.map((p) => [p.eta_utc, p.weather]),
+          r.name,
+          r.distance_miles,
+          r.duration_seconds,
+          r.checkpoints.length,
+          JSON.stringify(r.summary),
         )
       }
       for (const value of ['0', '1']) {
@@ -117,12 +140,44 @@ try {
     const cards = page.getByRole('button', { name: /Average risk/ })
     await cards.nth(1).click()
     await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'true')
-    for (const name of [/Origin · Chicago/, /Destination · Dallas/]) {
+    for (const name of [
+      /Origin · Chicago/,
+      new RegExp('Destination · ' + city),
+    ]) {
       const marker = page.getByRole('img', { name })
       await expect(marker).toBeInViewport()
     }
     await page.getByRole('button', { name: 'Edit Trip' }).click()
+    const warm = await (await plan()).json()
+    expect(warm.trip_id).not.toEqual(trip.trip_id)
+    await page.getByRole('button', { name: 'Edit Trip' }).click()
+    await page.getByLabel('Cargo weight (lb)').fill('41000')
+    await page.getByLabel('Departure date and time').fill(day + 'T09:00')
+    await page.getByText('10 mi', { exact: true }).click()
     const next = await (await plan()).json()
+    expect(next.routes[0].checkpoints[0].eta_utc).not.toEqual(
+      trip.routes[0].checkpoints[0].eta_utc,
+    )
+    await page.getByRole('button', { name: 'Edit Trip' }).click()
+    await page.getByText('50 mi', { exact: true }).click()
+    const last = await (await plan()).json()
+    for (const [data, step] of [
+      [next, 10],
+      [last, 50],
+    ]) {
+      console.log(
+        step,
+        data.routes.map((r) => r.checkpoints.length),
+      )
+      for (const r of data.routes) {
+        expect(r.checkpoints.length).toBe(
+          Math.ceil(r.distance_miles / step) + 1,
+        )
+        r.checkpoints
+          .slice(0, -1)
+          .forEach((p, i) => expect(p.distance_miles).toBe(i * step))
+      }
+    }
     expect(next.trip_id).not.toEqual(trip.trip_id)
     expect(next.routes.length).toBeGreaterThan(0)
   }

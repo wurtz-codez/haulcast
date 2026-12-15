@@ -108,6 +108,7 @@ class RouteSerializer(serializers.Serializer):
 class TripResponseSerializer(serializers.Serializer):
     trip_id = serializers.UUIDField()
     routes = RouteSerializer(many=True)
+    runner_up_route_id = serializers.CharField(required=False)
     recommended_route_id = serializers.CharField(allow_null=True)
     explanation = serializers.CharField()
     warnings = serializers.ListField(child=serializers.CharField())

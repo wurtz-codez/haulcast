@@ -22,6 +22,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "django.middleware.common.CommonMiddleware",
 ]
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
@@ -116,3 +117,6 @@ LOGGING = {
         "common": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
+
+# Enable only with rights to store and display TomTom-derived data.
+LIVE_HEATMAP_ENABLED = env.bool("LIVE_HEATMAP_ENABLED", default=False)

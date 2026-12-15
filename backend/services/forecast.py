@@ -37,6 +37,7 @@ class Sample:
     wind: float | None
     rain: float | None
     snow: float | None
+    rain_minimum: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,11 +45,14 @@ class Observation:
     target: datetime
     source: datetime
     retrieved: datetime
-    wind: float
-    rain: float
-    snow: float
+    wind: float | None
+    rain: float | None
+    snow: float | None
+    rain_minimum: float | None = None
 
     def payload(self):
+        if None in (self.wind, self.rain, self.snow):
+            return None
         return dict(
             forecast_time=self.source.isoformat().replace("+00:00", "Z"),
             wind_mph=self.wind,
@@ -67,11 +71,15 @@ class Series:
     def covers(self, start, end):
         return min(self.samples) <= start and max(self.samples) >= end
 
-    def lookup(self, target: datetime) -> Observation | None:
+    def lookup(self, target: datetime, *, partial=False) -> Observation | None:
         t = utc(target)
         low, high = floor_hour(t), ceil_hour(t)
         a, b = self.samples.get(low), self.samples.get(high)
-        if not a or not b or None in (a.wind, b.wind, b.rain, b.snow):
+        if not b:
             return None
-        wind = a.wind + (b.wind - a.wind) * ((t - low) / HOUR)
-        return Observation(t, high, self.retrieved, wind, b.rain, b.snow)
+        wind = None
+        if a and a.wind is not None and b.wind is not None:
+            wind = a.wind + (b.wind - a.wind) * ((t - low) / HOUR)
+        if not partial and None in (wind, b.rain, b.snow):
+            return None
+        return Observation(t, high, self.retrieved, wind, b.rain, b.snow, b.rain_minimum)

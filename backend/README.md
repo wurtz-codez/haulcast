@@ -71,9 +71,9 @@ Use the preceding setup with `HAULCAST_GEOCODING_PROVIDER=geoapify`, `HAULCAST_R
 
 One [Calculate Route v1](https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route) GET uses latitude,longitude pairs, truck mode, fastest routing, traffic, UTC departAt, maxAlternatives=2, polyline and repeated extendedRouteRepresentation for distance and travelTime. No cargo weight, dimensions, axle limits or gross weight are sent. These are generic truck routes. They cannot establish clearance or suitability for a particular vehicle. No turn instructions requested. Names default to Route A–C when road numbers are absent.
 
-The adapter validates coordinates, contiguous legs, totals and sparse cumulative anchors. It removes consecutive duplicates, remaps progress indices, preserves provider order and drops identical paths. Convert meters using 1609.344 m/mi and add travel seconds in UTC. Interpolate between sparse anchors in a later phase. Provider no-route or map-matching responses give an empty result. Other provider failures return 503 or 429 without fixture substitution.
+The adapter validates coordinates, contiguous legs, totals and sparse cumulative anchors. It removes consecutive duplicates, remaps progress indices, preserves provider order and drops identical paths. Convert meters using 1609.344 m/mi and add travel seconds in UTC. The sampler interpolates between sparse anchors. Provider no-route or map-matching responses give an empty result. Other provider failures return 503 or 429 without fixture substitution.
 
-Without Open-Meteo, live routes carry unavailable weather, endpoint-only checkpoints and null forecast_updated_at. The weather selection cannot attach fixture weather to live roads. Only the trip ID and empty heatmap envelope expire in Django cache. No provider geometry, timing or response is retained for reuse. Keep the visible TomTom credit and existing basemap attribution. Confirm account-specific display, retention and notice requirements before public use.
+Without Open-Meteo, all sampled checkpoints remain Unknown. Live plans store only an empty forecast marker by default. Keep LIVE_HEATMAP_ENABLED=false until route display, attribution and temporary derived storage are authorized. Shared Redis is required for live weather. See the [risk engine](docs/RISK_ENGINE.md) and [verification](docs/INTEGRATION_REPORT.md).
 
 Shared Django cache limits start rates to four per second, three concurrent operations and 19,500 attempts per UTC calendar month. Configure Redis across workers. Concurrent identical endpoint and departure requests receive 429. Each later submission receives a fresh route calculation. HTTPX pools connections with two-second connect, six-second read and eight-second caller deadline. A single transient retry may run within the budget. Retry-After pauses other requests. Logs contain timings, counts and sizes only.
 
@@ -86,7 +86,7 @@ HAULCAST_ROUTING_PROVIDER=tomtom node backend/tests/live_browser.mjs
 
 These opt-in scripts use real quota. Prefix both commands with `HAULCAST_WEATHER_PROVIDER=openmeteo` when testing with live weather. The browser uses a controlled local MapLibre style and repeats a trip after editing. Use the browser command without the provider variable for fixture routing.
 
-## Live endpoint weather
+## Live checkpoint weather
 
 For the non-commercial demonstration, start Redis on localhost and configure backend/.env alongside the existing Geoapify and TomTom keys. Restart Django. Keep MSW off.
 
@@ -120,7 +120,7 @@ For the browser check, run from the repository root with Django and Vite running
 HAULCAST_ROUTING_PROVIDER=tomtom HAULCAST_WEATHER_PROVIDER=openmeteo node backend/tests/live_browser.mjs
 ```
 
-Choose a departure within the forecast horizon. Select a route and use Weather checkpoints to inspect Origin and Destination. Heatmaps, checkpoint sampling, scoring and recommendations are pending. Set all three selectors to fixture for the recorded demonstration.
+Choose a near-future departure. Inspect intermediate Weather checkpoints and compare routes. The live browser check uses Chicago–Milwaukee at all three intervals. Set all selectors to fixture for the recorded heatmap.
 
 ### Internal service
 
@@ -128,7 +128,7 @@ Call `services.weather.forecasts([(Coordinate(lat, lng), aware_eta), ...], aware
 
 Requests use UTC Unix time, wind_speed_10m in mph and rain, showers and snowfall in inches. Request explicit start_hour and end_hour spanning the departure, 48 hours and later arrivals, with 52 samples when possible. Check the actual returned hours within the 16-day horizon. Wind interpolates only between valid adjacent readings. Liquid rain adds rain and showers. Snowfall is new snow depth. Both precipitation values use the preceding hour ending at or immediately after arrival. See the provider report for units and attribution.
 
-Deduplicate before batching. A versioned Redis key identifies the provider, best-match model, units, UTC retrieval day and full coordinate precision. Check actual coverage before reuse. Load, trip and route are excluded. Cache complete or partially usable series for 15 minutes, never provider failures. Per-coordinate locks expire in 12 seconds. HTTPX reuses connections across batches within a call. The weather deadline is capped by the remaining nine-second planning budget. Async cancellation stops outstanding transfers. Redis and serialization overhead can add time. Every attempt reserves quota, including a possible transient retry. Future heatmaps must set heatmap=True for the lower shared ceiling. Keep [Open-Meteo](https://open-meteo.com/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) credit visible and describe modifications.
+Deduplicate before batching. A versioned Redis key identifies the provider, best-match model, units, UTC retrieval day and full coordinate precision. Check actual coverage before reuse. Load, trip and route are excluded. Cache complete or partially usable series for 15 minutes, never provider failures. Per-coordinate locks expire in 12 seconds. HTTPX reuses connections across batches within a call. The weather deadline is capped by the remaining nine-second planning budget. Async cancellation stops outstanding transfers. Redis and serialization overhead can add time. Every attempt reserves quota, including a possible transient retry. Heatmaps set heatmap=True for the lower shared ceiling. Keep [Open-Meteo](https://open-meteo.com/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) credit visible and describe modifications.
 
 ## Endpoints
 
@@ -179,7 +179,7 @@ Phase 11 is split into these implementation steps:
 | 11E   | Optimize corridor grid generation, Redis caching, batching and request performance.   | Very high  |
 | 11F   | Add provider integration tests, timeouts, retries and failure handling.               | High       |
 
-Planned providers:
+Provider configuration
 
 | Capability                 | Provider          | Key or service requirement        | Planning allowance             |
 | -------------------------- | ----------------- | --------------------------------- | ------------------------------ |
@@ -190,9 +190,9 @@ Planned providers:
 | Shared cache               | Redis Open Source | Self-hosted Redis                 | No API key                     |
 | Map tiles                  | OpenFreeMap       | Public tile service               | No API key; unlimited requests |
 
-Allowance and service terms are planning inputs from the project brief. Confirm current quotas, attribution requirements and commercial-use terms in Phase 11A before integration. Replace the fixture adapter behind the existing views and planner. Use HTTPX with explicit provider timeouts, batched requests, bounded concurrency and shared forecast caching. Measure provider quotas and bulk forecast support before requesting forecasts for the current 1,637-cell demo corridor. The frontend has a 10-second request timeout. Deduplicate overlapping coordinates and cache provider forecast series so each seven-hour fetch can reuse work.
+Confirm current account quotas, attribution and use terms before release. The live stack uses bounded HTTPX calls, shared Redis admission and batching within the ten-second frontend timeout. The production heatmap flag must remain off until the rights described in the integration report are confirmed.
 
-Consider optional `runner_up_route_id` for comparisons. Coordinate any grid changes with the frontend, including reusable metadata and explicit latitude and longitude cell spacing. Update FRONTEND.md before changing the wire format. The current API repeats the ordered centers for each batch.
+Live comparisons include `runner_up_route_id` when at least two alternatives qualify. Live grids include latitude_spacing and longitude_spacing in degrees. The current API repeats the ordered centers for each batch.
 
 ## Corridor verification
 

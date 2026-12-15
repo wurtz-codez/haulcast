@@ -59,6 +59,8 @@ export function ForecastPanel({ trip }: { trip: PlannedTrip }) {
       {grid && (
         <HeatmapLayer
           cells={grid.cells}
+          dx={grid.longitude_spacing}
+          dy={grid.latitude_spacing}
           risks={visible ? frame?.risks : undefined}
           opacity={opacity}
         />

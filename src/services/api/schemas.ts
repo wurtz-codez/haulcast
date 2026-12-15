@@ -112,6 +112,7 @@ const route = z.object({
 export const tripResponseSchema = z.object({
   trip_id: z.string().min(1),
   routes: z.array(route),
+  runner_up_route_id: z.string().optional(),
   recommended_route_id: z.string().nullable().default(null),
   explanation: z.string().default(''),
   warnings: z.array(z.string()).default([]),
@@ -120,6 +121,8 @@ export const tripResponseSchema = z.object({
 export const heatmapSchema = z.object({
   trip_id: z.string(),
   grid_id: z.string(),
+  latitude_spacing: z.number().positive().optional(),
+  longitude_spacing: z.number().positive().optional(),
   cells: z.array(coordinates.extend({ id: z.string() })),
   frames: z.array(
     z.object({

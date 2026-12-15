@@ -41,5 +41,7 @@ class ForecastFrameSerializer(serializers.Serializer):
 class HeatmapSerializer(serializers.Serializer):
     trip_id = serializers.UUIDField()
     grid_id = serializers.CharField()
+    latitude_spacing = serializers.FloatField(required=False)
+    longitude_spacing = serializers.FloatField(required=False)
     cells = GridCellSerializer(many=True)
     frames = ForecastFrameSerializer(many=True)

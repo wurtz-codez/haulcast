@@ -38,7 +38,7 @@ class Forecast:
 
 
 def cache_key(point):
-    return f"wx:v1:openmeteo:best_match:mph-inch:utc:{datetime.now(UTC):%Y%m%d}:{float(point.lat)!r}:{float(point.lng)!r}"
+    return f"wx:v2:openmeteo:best_match:mph-inch:utc:{datetime.now(UTC):%Y%m%d}:{float(point.lat)!r}:{float(point.lng)!r}"
 
 
 async def batches(points, start, end, deadline, heatmap, stats, found):

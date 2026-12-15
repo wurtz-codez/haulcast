@@ -48,7 +48,7 @@ export function RecommendationBanner({ result }: { result: TripResponse }) {
           ? 'Recommended · ' + recommended.name
           : 'No recommendation available'}
       </p>
-      {recommended && alternative ? (
+      {recommended && alternative && !result.runner_up_route_id ? (
         <>
           <p>{comparisonText(recommended, alternative)}</p>
           <details>

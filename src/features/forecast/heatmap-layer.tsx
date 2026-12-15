@@ -63,14 +63,18 @@ function RiskFill({ risks, opacity }: { risks?: Risk[]; opacity: number }) {
 
 export const HeatmapLayer = memo(function HeatmapLayer({
   cells,
+  dx,
+  dy,
   risks,
   opacity,
 }: {
   cells: HeatmapCell[]
+  dx?: number
+  dy?: number
   risks?: Risk[]
   opacity: number
 }) {
-  const grid = useMemo(() => gridPolygons(cells), [cells])
+  const grid = useMemo(() => gridPolygons(cells, dx, dy), [cells, dx, dy])
   return (
     <Source id={sourceId} type="geojson" data={grid}>
       <RiskFill risks={risks} opacity={opacity} />

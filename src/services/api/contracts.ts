@@ -71,6 +71,7 @@ export interface Route {
 export interface TripResponse {
   trip_id: string
   routes: Route[]
+  runner_up_route_id?: string
   recommended_route_id: string | null
   explanation: string
   warnings: string[]
@@ -90,6 +91,8 @@ export interface HeatmapFrame {
 export interface HeatmapResponse {
   trip_id: string
   grid_id: string
+  latitude_spacing?: number
+  longitude_spacing?: number
   cells: HeatmapCell[]
   frames: HeatmapFrame[]
 }

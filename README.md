@@ -1,8 +1,8 @@
 # Spotter · Weather-aware truck routing
 
-A driver planning a trip needs to know what conditions to expect **when the truck reaches each stretch of road**. This React and Django project will compare three routes using forecast weather, departure time, load weight and travel duration.
+A driver planning a trip needs to know what conditions to expect **when the truck reaches each stretch of road**. This React and Django project compares three routes using forecast weather, departure time, load weight and travel duration.
 
-**Status — frontend and Django fixture API.** You can search for cities and plan a trip using mock routes and forecasts. The workflow below describes the intended full app. See [FRONTEND.md](./FRONTEND.md) for the frontend API contract.
+**Phase 12** supports live TomTom alternatives, ETA-specific Open-Meteo weather, cargo risk and route recommendations. The recorded demo includes the interactive 49-hour overlay. Live grid delivery is disabled pending TomTom permissions. See the [risk engine](backend/docs/RISK_ENGINE.md) and [API contract](FRONTEND.md).
 
 ## Driver workflow
 
@@ -34,7 +34,7 @@ flowchart TD
     Risk --> Frames[Hourly heatmap frames]
 ```
 
-The diagram shows processing dependencies. Django returns ranked routes and heatmap frames to React through the corresponding endpoints.
+The diagram shows processing dependencies. Django returns routes in provider order with a recommendation and heatmap frames to React through the corresponding endpoints.
 
 | Layer             | Proposed tools and responsibilities                                                                      |
 | ----------------- | -------------------------------------------------------------------------------------------------------- |
@@ -42,11 +42,11 @@ The diagram shows processing dependencies. Django returns ranked routes and heat
 | Application       | Django, Django REST Framework and HTTPX for validation, provider calls and response assembly             |
 | Spatial analysis  | PyProj and Shapely for distances, interpolation and corridor geometry                                    |
 | Temporary state   | Redis for expiring trip snapshots and shared forecast data                                               |
-| External services | Geocoding, alternative routing, weather forecasts and map tiles. Provider selection is pending           |
+| External services | Geoapify, TomTom, Open-Meteo and OpenFreeMap                                                             |
 
 ## How recommendations work
 
-Each checkpoint receives the highest applicable wind, rain, snow or load risk. Each road segment inherits the higher of its endpoint risks. The planned policy excludes routes with No Travel exposure or incomplete weather coverage from recommendations and keeps them visible with a reason.
+Each checkpoint receives the highest applicable wind, rain, snow or load risk. Each road segment inherits the higher of its endpoint risks. The server excludes routes with No Travel exposure or incomplete weather coverage from recommendations and keeps them visible with a reason.
 
 Compare eligible routes in this order, using each next field only to break a tie.
 
@@ -75,7 +75,7 @@ Set `VITE_USE_MOCKS=false` and point `VITE_API_BASE_URL` at the Django API root 
 
 The Vite app lives at the repository root. See [backend/README.md](./backend/README.md) for Django setup and fixture API verification.
 
-- Prepare Node.js and npm for the client, Python and a virtual environment for Django, and Redis for the proposed cache.
+- Prepare Node.js and npm for the client, Python and a virtual environment for Django, and Redis for shared caching.
 - Document selected providers, locked dependency versions and environment variables in the repository. Keep private keys in backend environment variables. Provide a sanitized `.env.example`.
 - Before release, verify installation, migrations, startup, tests and production build from a fresh clone. Add the exact commands here with the demo and video links.
 - Test risk thresholds, time zones, partial segments, route ranking and missing forecasts with fixed fixtures. Verify map interactions and slider responsiveness in a browser.

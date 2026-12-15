@@ -1,5 +1,3 @@
-"""Request-scoped corridor data. No TomTom-derived snapshot persistence."""
-
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -10,6 +8,9 @@ from services.corridor import CorridorUnavailable, Grid, corridor_grids
 from services.forecast import HOUR, Observation, ceil_hour, floor_hour, utc
 from services.weather import Stats, cached_series, forecasts
 from services.weather_budget import heatmap_headroom
+
+from .risk import classify
+from .routing import instant
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,9 +72,35 @@ def corridor_forecast(roads, departure, *, budget=None, deadline=None):
         frames.append(
             Frame(
                 timestamp,
-                tuple(series[p].lookup(timestamp) if p in series else None for p in grid.cells),
+                tuple(
+                    series[p].lookup(timestamp, partial=True) if p in series else None
+                    for p in grid.cells
+                ),
             )
         )
-    if any(None in frame.observations for frame in frames):
+    if any(
+        obs is None or None in (obs.wind, obs.rain, obs.snow)
+        for frame in frames
+        for obs in frame.observations
+    ):
         stats.errors.add("missing")
     return CorridorForecast(grid, tuple(frames), stats, (time.monotonic() - before) * 1000)
+
+
+def categorical(dataset: CorridorForecast, load: float, trip_id: str) -> dict:
+    grid = dataset.grid
+    return dict(
+        trip_id=trip_id,
+        grid_id=grid.id,
+        latitude_spacing=grid.latitude_spacing,
+        longitude_spacing=grid.longitude_spacing,
+        cells=[dict(id=str(i), lat=p.lat, lng=p.lng) for i, p in enumerate(grid.cells)],
+        frames=[
+            dict(
+                hour=i,
+                forecast_time=instant(frame.timestamp),
+                risks=[classify(obs, load).level for obs in frame.observations],
+            )
+            for i, frame in enumerate(dataset.frames)
+        ],
+    )

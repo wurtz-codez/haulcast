@@ -36,9 +36,9 @@ def live():
     from django.conf import settings
 
     from services import geocoding, tomtom
-    from services.corridor_weather import corridor_forecast
+    from services.checkpoints import sample_route
+    from services.corridor_weather import categorical, corridor_forecast
     from services.planner import add_weather
-    from services.routing import as_unassessed
     from services.weather import cache_key
     from services.weather_budget import _redis, heatmap_headroom
 
@@ -64,16 +64,16 @@ def live():
     started = time.monotonic()
     routes, _ = tomtom.calculate(request)
     routing_ms = (time.monotonic() - started) * 1000
-    result = dict(routes=[as_unassessed(r) for r in routes], warnings=[])
+    result = dict(routes=[sample_route(r, 25, []) for r in routes], warnings=[])
     start = time.monotonic()
     add_weather(result, departure, start + 3)
-    endpoint_ms = (time.monotonic() - start) * 1000
+    checkpoint_ms = (time.monotonic() - start) * 1000
     assert routes and all(p["weather"] for r in result["routes"] for p in r["checkpoints"])
     print(
         "Journey ms",
         round(geo_ms, 1),
         round(routing_ms, 1),
-        round(endpoint_ms, 1),
+        round(checkpoint_ms, 1),
         len(routes),
         flush=True,
     )
@@ -107,6 +107,9 @@ def live():
             snapshot.stats,
             flush=True,
         )
+        frames = categorical(snapshot, 35000, "probe")["frames"]
+        assert all(len(f["risks"]) == len(snapshot.grid.cells) for f in frames)
+        print("risk levels", sorted({k for f in frames for k in f["risks"]}))
         assert len(snapshot.frames) == 49 and count
         if dataset:
             assert snapshot.grid == dataset.grid and snapshot.frames == dataset.frames

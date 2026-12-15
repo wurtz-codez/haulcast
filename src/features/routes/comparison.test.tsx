@@ -91,3 +91,21 @@ test('treats unrecognized forecast ratings as unknown', () => {
   })
   expect(data.frames[0].risks).toEqual(['unknown'])
 })
+
+test('displays the server comparison with the second-ranked route', () => {
+  const result = tripResponseSchema.parse(createTrip(request, false, false))
+  result.routes.forEach((r) => {
+    r.summary.eligible = true
+  })
+  result.recommended_route_id = result.routes[0].id
+  result.runner_up_route_id = result.routes[2].id
+  result.explanation = 'Route A avoids 25 Severe miles compared with Route C.'
+  render(
+    <RouteComparison
+      trip={{ request, origin, destination, result }}
+      onEdit={vi.fn()}
+    />,
+  )
+  expect(screen.getByText(result.explanation)).toBeVisible()
+  expect(screen.queryByText(/^Compared with/)).toBeNull()
+})

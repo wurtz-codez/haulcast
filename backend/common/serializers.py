@@ -1,8 +1,9 @@
 from rest_framework import serializers
 
+from services.risk import KNOWN_RISKS
+
 from .validators import FiniteFloatField
 
-KNOWN_RISKS = ("low", "moderate", "high", "severe", "no-travel")
 RISKS = (*KNOWN_RISKS, "unknown")
 
 

@@ -161,3 +161,10 @@ test('neighboring polygons share edges and stable numeric feature IDs', () => {
   expect([a.id, b.id]).toEqual([0, 1])
   expect(a.geometry.coordinates[0][1]).toEqual(b.geometry.coordinates[0][0])
 })
+
+test('uses server pitch even for a single cell', () => {
+  const [ring] = gridPolygons(cells.slice(0, 1), 0.6, 0.4).features[0].geometry
+    .coordinates
+  expect(ring[1][0] - ring[0][0]).toBeCloseTo(0.6)
+  expect(ring[2][1] - ring[1][1]).toBeCloseTo(0.4)
+})

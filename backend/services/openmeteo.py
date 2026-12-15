@@ -52,7 +52,9 @@ def parse_row(row, point, retrieved):
             measure(c[i], f) for c, f in zip(columns, factors, strict=True)
         ]
         liquid = None if rain is None or showers is None else measure(rain + showers, 1)
-        samples[datetime.fromtimestamp(stamp, UTC)] = Sample(wind, liquid, snow)
+        samples[datetime.fromtimestamp(stamp, UTC)] = Sample(
+            wind, liquid, snow, (rain if rain is not None else showers) if liquid is None else None
+        )
     return Series(point, grid, retrieved, samples)
 
 

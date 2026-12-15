@@ -3,14 +3,21 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from django.conf import settings
+from django.core.cache import cache
+from redis.exceptions import RedisError
 from rest_framework.exceptions import NotFound
 
 from common.cache import load_snapshot, save_snapshot
+from common.exceptions import ProviderUnavailable
 
-from . import tomtom
+from . import corridor_weather, tomtom
+from .checkpoints import sample_route
+from .corridor import CorridorUnavailable
 from .fixture_provider import plan_fixture, require_fixtures
 from .forecast import Coordinate
-from .routing import as_unassessed, instant
+from .recommendation import recommend, summarize
+from .risk import classify
+from .routing import instant
 from .weather import forecasts
 
 
@@ -19,23 +26,37 @@ def plan_trip(request):
     trip_id = str(uuid4())
     if settings.HAULCAST_ROUTING_PROVIDER == "tomtom":
         routes, warnings = tomtom.calculate(request)
+        sampled = []
+        for route in routes:
+            try:
+                sampled.append(sample_route(route, request["interval_miles"], warnings))
+            except ValueError:
+                warnings.append(f"{route.name} omitted due to inconsistent route metadata.")
         result = dict(
             trip_id=trip_id,
-            routes=[as_unassessed(route) for route in routes],
-            recommended_route_id=None,
-            explanation="Truck routes available. Weather assessment and recommendations are pending."
-            if routes
-            else "No truck route found. Try different endpoints.",
+            routes=sampled,
             warnings=warnings
             + ["Routing © TomTom. Vehicle dimensions and gross weight were not supplied."],
             forecast_updated_at=None,
         )
-        if routes and settings.HAULCAST_WEATHER_PROVIDER == "openmeteo":
-            add_weather(result, request["departure_time"], deadline)
-        save_snapshot(
-            trip_id,
-            {"forecast": {"trip_id": trip_id, "grid_id": trip_id, "cells": [], "frames": []}},
-        )
+        if sampled and settings.HAULCAST_WEATHER_PROVIDER == "openmeteo":
+            add_weather(result, request["departure_time"], deadline, request["load_weight_lbs"])
+        for route in sampled:
+            route["summary"] = summarize(route)
+        result.update(recommend(sampled))
+        snapshot = {"forecast": {"trip_id": trip_id, "grid_id": trip_id, "cells": [], "frames": []}}
+        if (
+            sampled
+            and settings.LIVE_HEATMAP_ENABLED
+            and settings.HAULCAST_WEATHER_PROVIDER == "openmeteo"
+        ):
+            snapshot.update(
+                roads=[r["geometry"]["coordinates"] for r in sampled],
+                departure=request["departure_time"],
+                load=request["load_weight_lbs"],
+                expires=time.time() + settings.TRIP_SNAPSHOT_TTL_SECONDS,
+            )
+        save_snapshot(trip_id, snapshot)
         return result
     trip, forecast = plan_fixture(request, trip_id)
     save_snapshot(trip_id, {"trip": trip, "forecast": forecast})
@@ -51,40 +72,78 @@ def corridor_forecast(trip_id, start, end):
     except ValueError as exc:
         raise NotFound("Trip unavailable or expired. Plan it again.") from exc
     snapshot = load_snapshot(trip_id)
-    if live and "trip" in snapshot:
+    if live == ("trip" in snapshot):
         raise NotFound("Trip unavailable. Plan it again.")
     forecast = snapshot["forecast"]
+    if live and settings.LIVE_HEATMAP_ENABLED and "expires" in snapshot:
+        try:
+            forecast = initialize_grid(trip_id, snapshot)
+        except (RedisError, OSError, CorridorUnavailable) as exc:
+            raise ProviderUnavailable("Forecast grid unavailable.") from exc
     return {**forecast, "frames": forecast["frames"][start : end + 1]}
 
 
-def add_weather(result, departure, deadline):
+def add_weather(result, departure, deadline, load=0):
     points = [p for r in result["routes"] for p in r["checkpoints"]]
+    requests = [
+        (Coordinate(p["lat"], p["lng"]), datetime.fromisoformat(p["eta_utc"])) for p in points
+    ]
     batch = forecasts(
-        [(Coordinate(p["lat"], p["lng"]), datetime.fromisoformat(p["eta_utc"])) for p in points],
+        requests,
         departure,
         deadline=deadline,
     )
     times = []
-    for point, observation in zip(points, batch.observations, strict=True):
+    for point, (coord, eta), observation in zip(points, requests, batch.observations, strict=True):
+        if not observation and coord in batch.series:
+            observation = batch.series[coord].lookup(eta, partial=True)
+        risk = classify(observation, load)
+        point.update(risk=risk.level, reasons=risk.reasons)
         if observation:
             point["weather"] = observation.payload()
-            point["reasons"] = ["Endpoint forecast available. Risk assessment is pending."]
-            times.append(observation.retrieved)
-        else:
-            point["reasons"] = ["Forecast unavailable. Risk is unknown."]
+            if point["weather"] or risk.level == "no-travel":
+                times.append(observation.retrieved)
     if times:
         result["forecast_updated_at"] = instant(min(times))
-        for route in result["routes"]:
-            route["summary"]["exclusion_reasons"] = ["Route risk assessment is pending."]
-        result["explanation"] = (
-            "Endpoint forecasts available. Route risk and recommendations are pending."
-        )
         result["warnings"].append(
             "Weather by Open-Meteo · CC BY 4.0 · Hourly values adapted for arrival times."
         )
-    if len(times) < len(points):
+    if any(p["weather"] is None for p in points):
         result["warnings"].append(
             "Weather quota reached."
             if "rate_limited" in batch.stats.errors
-            else "Some endpoint forecasts are unavailable."
+            else "Some checkpoint forecasts are unavailable."
         )
+
+
+def initialize_grid(trip_id: str, snapshot: dict) -> dict:
+    """Single writer per trip. Never extend retention on a batch read."""
+    key = f"grid:{trip_id}"
+    deadline = time.monotonic() + 8
+    forecast = cache.get(key)
+    if forecast is None and "roads" not in snapshot:
+        raise NotFound("Forecast expired. Plan the trip again.")
+    if forecast is None and cache.add(key + ":lock", 1, timeout=12):
+        forecast = cache.get(key)
+        if forecast is None:
+            dataset = corridor_weather.corridor_forecast(
+                snapshot["roads"], snapshot["departure"], deadline=deadline
+            )
+            forecast = corridor_weather.categorical(dataset, snapshot["load"], trip_id)
+            ttl = snapshot["expires"] - time.time()
+            if ttl <= 0:
+                raise NotFound("Trip unavailable or expired. Plan it again.")
+            if time.monotonic() >= deadline or not cache.add(key, forecast, timeout=ttl):
+                raise ProviderUnavailable("Forecast initialization failed.")
+            # Drop the roads once frozen. A lost grid must never start a new revision.
+            cache.set(
+                f"trip:{trip_id}",
+                {"expires": snapshot["expires"], "forecast": snapshot["forecast"]},
+                timeout=max(0, snapshot["expires"] - time.time()),
+            )
+    while forecast is None and time.monotonic() < deadline:
+        time.sleep(0.05)
+        forecast = cache.get(key)
+    if forecast is None:
+        raise ProviderUnavailable("Forecast initialization timed out.")
+    return forecast
