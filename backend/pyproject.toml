@@ -14,12 +14,10 @@ dependencies = [
     "drf-spectacular",
     "uvicorn",
     "tzdata",
+    "timezonefinder>=9.2.0",
 ]
 
 [dependency-groups]
-benchmark = [
-    "timezonefinder>=9.2.0",
-]
 dev = ["pytest", "pytest-django", "pytest-cov", "ruff"]
 
 [tool.pytest.ini_options]

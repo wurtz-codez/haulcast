@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.serializers import ERROR_RESPONSES
-from services.fixture_provider import search_locations
+from services.geocoding import search_locations
 
 from .serializers import LocationSearchSerializer, LocationSerializer
 

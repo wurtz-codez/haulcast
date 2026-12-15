@@ -30,16 +30,47 @@ Django reads `backend/.env` when present. Process variables take precedence.
 | `DJANGO_CORS_ALLOWED_ORIGINS` | Comma-separated origins including scheme and port. Development defaults to port 5173 on localhost and 127.0.0.1. Production defaults to an empty allowlist. |
 | `REDIS_URL`                   | Redis URL for snapshots and required shared live weather limits. Leave empty for process-local memory. Tests always use isolated local memory.              |
 | `TRIP_SNAPSHOT_TTL_SECONDS`   | Positive snapshot lifetime in seconds. Defaults to 1800.                                                                                                    |
-| `HAULCAST_USE_FIXTURES`       | Defaults to true in development. Production rejects true at startup and application endpoints return 503 until real providers are connected.                |
+| `HAULCAST_USE_FIXTURES`       | Defaults to true in development. Production rejects true. Unset providers inherit fixture mode or return 503 when disabled.                                 |
 
 For multiple backend processes, configure Redis so all workers see the same trip IDs. Without Redis, snapshots are process-local and disappear on restart. A configured Redis connection error returns 503 so a failed write cannot produce a misleading trip ID.
+
+## Live location search
+
+From backend, run `uv sync --locked`. Set the following in the ignored backend/.env, filling in your own key from the Geoapify project dashboard. Keep provider secrets out of Vite.
+
+```dotenv
+HAULCAST_GEOCODING_PROVIDER=geoapify
+HAULCAST_ROUTING_PROVIDER=fixture
+HAULCAST_WEATHER_PROVIDER=fixture
+GEOAPIFY_API_KEY=
+GEOCODING_CACHE_TTL_SECONDS=3600
+GEOCODING_LIMIT=8
+GEOCODING_REQUESTS_PER_SECOND=4
+GEOCODING_DAILY_LIMIT=2900
+REDIS_URL=redis://127.0.0.1:6379/0
+```
+
+Process variables override .env. Each explicit provider overrides HAULCAST_USE_FIXTURES. Blank selections inherit fixture when that flag is true and disabled otherwise. All three support fixture and disabled. Only geocoding supports geoapify. Production rejects the fixture flag and every explicit fixture selection. The recorded trip includes weather, so both routing and weather must select fixture to plan it. The demo accepts the exact recorded and Phase 11A Geoapify Chicago and Dallas city centers in either direction. Other coordinates return no routes. Geometry remains the recorded demo road.
+
+Start Redis and the development server as above. For single-process local use leave REDIS_URL empty for in-memory limits. Configure shared Redis for multiple workers. Restart Vite with `VITE_USE_MOCKS=false` and `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1`. From the repository root run the following opt-in checks with the frontend and backend running.
+
+```sh
+node backend/tests/live_locations.mjs
+node backend/tests/live_browser.mjs
+```
+
+Override HAULCAST_SMOKE_URL and HAULCAST_WEB_URL for alternative server origins. The browser needs Playwright Chromium or PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH. It blocks service workers, simulates one failed lookup and uses a local map style. The older smoke.mjs expects fully fixture-backed settings.
+
+Worldwide autocomplete uses English results, 1–8 suggestions and encoded text. Use the provider zone after ZoneInfo validation, then a lazily reused offline timezonefinder. Drop unusable rows and return 503 if none of a nonempty response can be mapped. No fixture fallback on failure. Keep linked [Geoapify](https://www.geoapify.com/) and [OpenStreetMap](https://www.openstreetmap.org/copyright) attribution near live search.
+
+Cache keys separate provider, language, global scope, limit and hashed normalized query. Cache successes for one hour by default, empty results up to 60 seconds and failures never. A shared ten-second lock coalesces misses. Budget each attempt including one possible transient retry against four starts per second, four concurrent calls and 2,900 requests per 24-hour counter by default. The free plan allows five per second and 3,000 credits/day. Account for separate benchmarks and other clients using the key. Connect/read limits are two/five seconds inside an eight-second provider deadline. Respect Retry-After and report 429 for throttling or 503 for unavailability.
 
 ## Endpoints
 
 | Method and path                                      | Response                                                                                  |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `GET /api/v1/health/`                                | Process liveness as `{"status":"ok"}`                                                     |
-| `GET /api/v1/locations/search/?q=Chicago`            | Matching fixture locations                                                                |
+| `GET /api/v1/locations/search/?q=Chicago`            | Normalized Geoapify or fixture locations                                                  |
 | `POST /api/v1/trips/plan/`                           | Unique trip snapshot and routes, including an empty route array for unsupported corridors |
 | `GET /api/v1/trips/{trip_id}/heatmap/?start=0&end=6` | Inclusive frame range and stable cell ordering                                            |
 | `GET /api/schema/`                                   | OpenAPI schema                                                                            |

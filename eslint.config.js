@@ -11,6 +11,7 @@ export default tseslint.config(
       'public/mockServiceWorker.js',
       'backend/.venv',
       'backend/htmlcov',
+      '.github/modernize/.runtime',
     ],
   },
   js.configs.recommended,

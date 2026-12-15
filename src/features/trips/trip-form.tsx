@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import type { Location } from '@/services/api/contracts'
 import type { PlannedTrip } from '@/features/trips/planned-trip'
 import { useRouteSelection } from '@/stores/route-selection'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -25,10 +27,12 @@ const fieldClass =
 
 export function TripForm({
   onPlanned,
+  onPreview,
   onClear,
 }: {
   onPlanned: (trip: PlannedTrip) => void
   onClear: () => void
+  onPreview: (points: (Location | null)[]) => void
 }) {
   const plan = usePlanTrip()
   const {
@@ -56,6 +60,10 @@ export function TripForm({
         'destinationCity',
       ],
     })
+  useEffect(
+    () => onPreview([originCity, destinationCity]),
+    [originCity, destinationCity, onPreview],
+  )
   const zone = originCity?.zone
   const options = zone ? departureOptions(departure, zone) : []
 
@@ -112,7 +120,9 @@ export function TripForm({
       })}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-muted-foreground text-xs">Search for a city.</p>
+        <p className="text-muted-foreground text-xs">
+          Search for a city, address or postal code.
+        </p>
         <Button
           type="button"
           variant="outline"
@@ -124,6 +134,21 @@ export function TripForm({
           <ArrowDownUp size={16} aria-hidden="true" />
         </Button>
       </div>
+      {(!import.meta.env.DEV || import.meta.env.VITE_USE_MOCKS === 'false') && (
+        <p className="text-muted-foreground text-xs">
+          Live search powered by{' '}
+          <a className="underline" href="https://www.geoapify.com/">
+            Geoapify
+          </a>{' '}
+          ·{' '}
+          <a
+            className="underline"
+            href="https://www.openstreetmap.org/copyright"
+          >
+            © OpenStreetMap contributors
+          </a>
+        </p>
+      )}
       {(['origin', 'destination'] as const).map((field) => (
         <div key={field}>
           <label htmlFor={field} className="text-sm font-medium">

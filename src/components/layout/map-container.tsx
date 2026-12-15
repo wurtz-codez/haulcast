@@ -1,7 +1,10 @@
+import type { Location } from '@/services/api/contracts'
+import type { MapRef } from 'react-map-gl/maplibre'
 import type { PlannedTrip } from '@/features/trips/planned-trip'
-import { lazy, Suspense, memo, useState } from 'react'
+import { lazy, Suspense, memo, useState, useEffect, useRef } from 'react'
 import { Layers2 } from 'lucide-react'
 import Map, {
+  Marker,
   FullscreenControl,
   GeolocateControl,
   NavigationControl,
@@ -15,14 +18,30 @@ import { ErrorState } from '@/components/states/error-state'
 const TripMap = lazy(() => import('@/features/routes/trip-map'))
 export const MapContainer = memo(function MapContainer({
   trip,
+  preview,
 }: {
   trip: PlannedTrip | null
+  preview?: (Location | null)[]
 }) {
   const [light, setLight] = useState(false)
   const [failed, setFailed] = useState(false)
   const [tilesFailed, setTilesFailed] = useState(false)
   const [locateError, setLocateError] = useState(false)
 
+  const map = useRef<MapRef>(null)
+  useEffect(() => {
+    if (trip || !map.current || !preview) return
+    const points = preview.filter((p) => p !== null)
+    if (!points.length) return
+    const [a, b = a] = points
+    map.current.fitBounds(
+      [
+        [Math.min(a.lng, b.lng), Math.min(a.lat, b.lat)],
+        [Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)],
+      ],
+      { maxZoom: 10, padding: 50, duration: 0 },
+    )
+  }, [preview, trip])
   return (
     <section
       aria-label="Trip map"
@@ -38,6 +57,7 @@ export const MapContainer = memo(function MapContainer({
         </div>
       ) : (
         <Map
+          ref={map}
           workerUrl={workerUrl}
           initialViewState={{ longitude: 78.96, latitude: 22.6, zoom: 4 }}
           mapStyle={
@@ -50,6 +70,23 @@ export const MapContainer = memo(function MapContainer({
             else setTilesFailed(true)
           }}
         >
+          {!trip &&
+            preview?.map(
+              (p, i) =>
+                p && (
+                  <Marker key={i} longitude={p.lng} latitude={p.lat}>
+                    <span
+                      role="img"
+                      aria-label={
+                        (i ? 'Destination' : 'Origin') + ' · ' + p.label
+                      }
+                      className={`grid size-8 place-items-center rounded-full border-2 border-white font-bold text-white shadow-lg ${i ? 'bg-foreground' : 'bg-primary'}`}
+                    >
+                      {i ? 'B' : 'A'}
+                    </span>
+                  </Marker>
+                ),
+            )}
           {trip && (
             <Suspense fallback={null}>
               <TripMap trip={trip} />

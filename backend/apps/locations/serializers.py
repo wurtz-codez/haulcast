@@ -4,6 +4,9 @@ from common.serializers import CoordinatesSerializer
 
 
 class LocationSearchSerializer(serializers.Serializer):
+    def validate_q(self, value):
+        return " ".join(value.split())
+
     q = serializers.CharField(min_length=2, max_length=100, trim_whitespace=True)
 
 

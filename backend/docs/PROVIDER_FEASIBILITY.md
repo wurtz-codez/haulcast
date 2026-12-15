@@ -17,10 +17,10 @@ No separate URL byte ceilings verified for the HTTP providers. Use two routing e
 
 ## Reproduction
 
-Run from backend with uv sync --locked --group benchmark. Put GEOAPIFY_API_KEY and TOMTOM_API_KEY in ignored backend/.env. Only the corresponding live probe needs each key. Configure REDIS_URL for the weather and cache probes. Use the same Redis database as all other weather workers. Check remaining account and shared IP budgets first.
+Run from backend with uv sync --locked. Put GEOAPIFY_API_KEY and TOMTOM_API_KEY in ignored backend/.env. Only the corresponding live probe needs each key. Configure REDIS_URL for the weather and cache probes. Use the same Redis database as all other weather workers. Check remaining account and shared IP budgets first.
 
 ```sh
-uv run --group benchmark python benchmark.py zones
+uv run python benchmark.py zones
 REDIS_URL=redis://127.0.0.1:6379/0 uv run python benchmark.py cache
 uv run python benchmark.py geo --live
 uv run python benchmark.py routes --live
@@ -130,4 +130,22 @@ Use a separate key such as `wx:v1:openmeteo:model:revision:lat:lon:utcStart:utcE
 
 Reject malformed client inputs with contract 400 fields. Treat provider 400 as a mapping problem after local validation. Stop on 401/403 and alert operators without URLs or bodies. On 429 pause the shared provider queue until Retry-After (seconds or HTTP date), expose 429 and never retry early. For 500/503 or timeout allow at most one jittered retry for idempotent reads within the remaining deadline and quota. Otherwise return sanitized 503. During outages use only fresh permitted cache entries. Return partial routes with warnings, unknown weather for gaps and 404 for expired snapshots. No automatic retries in probes. Offline tests simulate errors, invalid JSON, timeouts and missing data.
 
-Proceed to 11B with Geoapify and validated zones. Resolve TomTom licensing before 11C rollout. Validate weather quotas against real traffic, receipt of provider attribution and a reduced-grid prototype before 11D–E launch. No alternative hosted provider was needed for this proof.
+Phase 11B uses Geoapify and validated zones. Resolve TomTom licensing before 11C rollout. Validate weather quotas against real traffic, receipt of provider attribution and a reduced-grid prototype before 11D–E launch. No alternative hosted provider was needed for this proof.
+
+## Phase 11B live Django checks
+
+2026-12-15 UTC, local Redis, English worldwide results, eight suggestions maximum. Each first query and its whitespace/case variant passed the frontend location schema. Nine logged provider requests for 18 Django searches, approximately nine credits. Wall times include Django startup effects. These single samples are not latency guarantees.
+
+| Query       | First / repeat ms | Top latitude, longitude | Zone                |
+| ----------- | ----------------- | ----------------------- | ------------------- |
+| Chicago     | 5657 / 4          | 41.87556, -87.62442     | America/Chicago     |
+| Dallas      | 1866 / 6          | 32.77627, -96.79686     | America/Chicago     |
+| New York    | 1175 / 6          | 40.71273, -74.00602     | America/New_York    |
+| Los Angeles | 4191 / 7          | 34.05369, -118.24277    | America/Los_Angeles |
+| Springfield | 1223 / 3          | 37.20817, -93.29227     | America/Chicago     |
+| London      | 3385 / 6          | 51.50745, -0.12777      | Europe/London       |
+| Mumbai      | 1249 / 4          | 19.05500, 72.86920      | Asia/Kolkata        |
+| Bengaluru   | 1871 / 4          | 12.97679, 77.59008      | Asia/Kolkata        |
+| Qzxvnnnnqq  | 1282 / 3          | Empty                   | —                   |
+
+Springfield ranked Missouri first on the worldwide query. The US city filter previously ranked Illinois first. Preserve relevance order and show the region. City centers can change with source data updates. The demo matcher deliberately accepts only recorded coordinates.

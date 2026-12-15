@@ -19,13 +19,16 @@ def fixture_data():
         return json.load(fixture)
 
 
-def require_fixtures():
-    if not settings.HAULCAST_USE_FIXTURES:
+def require_fixtures(*kinds):
+    for kind in kinds:
+        explicit = getattr(settings, f"HAULCAST_{kind}_PROVIDER")
+        if explicit == "fixture" or (not explicit and settings.HAULCAST_USE_FIXTURES):
+            continue
         raise ProviderUnavailable()
 
 
 def search_locations(query):
-    require_fixtures()
+    require_fixtures("GEOCODING")
     return [
         location
         for location in fixture_data()["locations"]
@@ -38,7 +41,7 @@ def instant(value):
 
 
 def plan_fixture(request, trip_id):
-    require_fixtures()
+    require_fixtures("ROUTING", "WEATHER")
     data = fixture_data()
     departure = request["departure_time"]
     result = {
@@ -59,9 +62,12 @@ def plan_fixture(request, trip_id):
         ],
     }
     chicago, dallas = data["locations"][:2]
+    # Recorded city centroids only. Never match a whole metro area by proximity.
+    centers = {"chicago": (41.8755616, -87.6244212), "dallas": (32.7762719, -96.7968559)}
     for origin, destination in [(chicago, dallas), (dallas, chicago)]:
         if not all(
-            request[key] == {axis: point[axis] for axis in ("lat", "lng")}
+            (request[key]["lat"], request[key]["lng"])
+            in ((point["lat"], point["lng"]), centers[point["id"]])
             for key, point in [("origin", origin), ("destination", destination)]
         ):
             continue

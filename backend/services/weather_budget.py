@@ -1,10 +1,7 @@
 """Shared Open-Meteo admission control for short, single-model hourly requests."""
 
 from contextlib import contextmanager
-from datetime import UTC, datetime
-from email.utils import parsedate_to_datetime
 from functools import cache
-from math import ceil
 from uuid import uuid4
 
 from django.conf import settings
@@ -13,6 +10,7 @@ from redis.exceptions import RedisError
 from rest_framework.exceptions import Throttled
 
 from common.exceptions import ProviderUnavailable
+from common.retry import retry_seconds
 
 PREFIX = "haulcast:{open-meteo}:"
 USAGE, ACTIVE, PAUSE = (PREFIX + name for name in ("usage", "active", "pause"))
@@ -82,15 +80,7 @@ def weather_request(coordinates):
 
 def pause_weather(retry_after):
     """Share a provider 429 across workers without shortening an existing pause."""
-    try:
-        seconds = int(retry_after)
-    except (TypeError, ValueError):
-        try:
-            seconds = ceil(
-                (parsedate_to_datetime(retry_after or "") - datetime.now(UTC)).total_seconds()
-            )
-        except (ValueError, TypeError, OverflowError):
-            seconds = 60
+    seconds = retry_seconds(retry_after)
     try:
         _redis().eval(
             """

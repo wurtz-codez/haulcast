@@ -295,14 +295,12 @@ dependencies = [
     { name = "pyproj" },
     { name = "redis" },
     { name = "shapely" },
+    { name = "timezonefinder" },
     { name = "tzdata" },
     { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
-benchmark = [
-    { name = "timezonefinder" },
-]
 dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -321,12 +319,12 @@ requires-dist = [
     { name = "pyproj" },
     { name = "redis" },
     { name = "shapely" },
+    { name = "timezonefinder", specifier = ">=9.2.0" },
     { name = "tzdata" },
     { name = "uvicorn" },
 ]
 
 [package.metadata.requires-dev]
-benchmark = [{ name = "timezonefinder", specifier = ">=9.2.0" }]
 dev = [
     { name = "pytest" },
     { name = "pytest-cov" },

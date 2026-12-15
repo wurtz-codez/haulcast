@@ -1,3 +1,4 @@
 public/mockServiceWorker.js
 backend/.venv
 backend/htmlcov
+.github/modernize/.runtime/

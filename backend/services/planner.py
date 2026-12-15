@@ -15,7 +15,7 @@ def plan_trip(request):
 
 
 def corridor_forecast(trip_id, start, end):
-    require_fixtures()
+    require_fixtures("WEATHER", "ROUTING")
     try:
         trip_id = str(UUID(trip_id))
     except ValueError as exc:

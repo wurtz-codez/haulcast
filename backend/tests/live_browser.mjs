@@ -1,0 +1,83 @@
+import { chromium, expect } from '@playwright/test'
+const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+  args: ['--enable-unsafe-swiftshader'],
+})
+try {
+  const page = await browser.newPage({ serviceWorkers: 'block' })
+  await page.route('https://tiles.openfreemap.org/styles/**', (route) =>
+    route.fulfill({
+      json: {
+        version: 8,
+        sources: {},
+        layers: [{ id: 'background', type: 'background' }],
+      },
+    }),
+  )
+  await page.goto(process.env.HAULCAST_WEB_URL || 'http://127.0.0.1:5173')
+  const origin = page.getByLabel('Starting point')
+  const destination = page.getByRole('combobox', {
+    name: 'Destination',
+    exact: true,
+  })
+  await page.route(
+    '**/locations/search/**',
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: 'Temporarily unavailable' },
+      }),
+    { times: 1 },
+  )
+  await origin.fill('retry')
+  await expect(page.getByText(/unavailable/i).first()).toBeVisible()
+  await origin.fill('Qzxvnnnnqq')
+  await expect(page.getByText('No matching cities.')).toBeVisible({
+    timeout: 10000,
+  })
+  async function select(input, city) {
+    const response = page.waitForResponse((r) =>
+      r.url().includes('/locations/search/?q=' + city),
+    )
+    await input.fill(city)
+    const res = await response
+    expect(res.ok()).toBeTruthy()
+    const [first] = await res.json()
+    await page.getByRole('option').first().click()
+    await expect(input).toHaveValue(first.label)
+    return { lat: first.lat, lng: first.lng }
+  }
+  const chicago = await select(origin, 'Chicago')
+  await select(destination, 'London')
+  const swap = page.getByRole('button', { name: /Swap origin/ })
+  await swap.click()
+  await expect(page.locator('#departure-zone')).toHaveText('Europe/London')
+  await expect(page.getByRole('img', { name: /Origin · London/ })).toBeVisible()
+  await page.getByLabel('Departure date and time').fill('2026-12-20T08:00')
+  await page.getByLabel('Cargo weight (lb)').fill('35000')
+  async function plan() {
+    const result = page.waitForResponse((r) => r.url().endsWith('/trips/plan/'))
+    await page.getByRole('button', { name: 'Plan route' }).click()
+    return result
+  }
+  expect((await (await plan()).json()).routes).toHaveLength(0)
+  await swap.click()
+  await expect(page.locator('#departure-zone')).toHaveText('America/Chicago')
+  const dallas = await select(destination, 'Dallas')
+  await expect(
+    page.getByRole('img', { name: /Destination · Dallas/ }),
+  ).toBeVisible()
+  const res = await plan()
+  expect(res.request().postDataJSON()).toMatchObject({
+    origin: chicago,
+    destination: dallas,
+    origin_timezone: 'America/Chicago',
+  })
+  expect((await res.json()).routes).toHaveLength(3)
+  await expect(
+    page.getByRole('heading', { name: '3 routes found' }),
+  ).toBeVisible()
+  console.log('Django location journey passed')
+} finally {
+  await browser.close()
+}

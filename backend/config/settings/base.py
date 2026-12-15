@@ -34,6 +34,24 @@ TRIP_SNAPSHOT_TTL_SECONDS = env.int("TRIP_SNAPSHOT_TTL_SECONDS", default=1800)
 if TRIP_SNAPSHOT_TTL_SECONDS < 1:
     raise ImproperlyConfigured("TRIP_SNAPSHOT_TTL_SECONDS must be positive.")
 
+GEOAPIFY_API_KEY = env("GEOAPIFY_API_KEY", default="")
+GEOCODING_CACHE_TTL_SECONDS = env.int("GEOCODING_CACHE_TTL_SECONDS", default=3600)
+GEOCODING_REQUESTS_PER_SECOND = env.int("GEOCODING_REQUESTS_PER_SECOND", default=4)
+GEOCODING_DAILY_LIMIT = env.int("GEOCODING_DAILY_LIMIT", default=2900)
+if not 1 <= GEOCODING_REQUESTS_PER_SECOND <= 5 or not 1 <= GEOCODING_DAILY_LIMIT <= 3000:
+    raise ImproperlyConfigured("Invalid Geoapify free-tier budget.")
+GEOCODING_LIMIT = env.int("GEOCODING_LIMIT", default=8)
+if GEOCODING_CACHE_TTL_SECONDS < 1 or not 1 <= GEOCODING_LIMIT <= 8:
+    raise ImproperlyConfigured("Expected positive geocoding TTL and 1–8 results.")
+HAULCAST_GEOCODING_PROVIDER = env("HAULCAST_GEOCODING_PROVIDER", default="")
+HAULCAST_ROUTING_PROVIDER = env("HAULCAST_ROUTING_PROVIDER", default="")
+HAULCAST_WEATHER_PROVIDER = env("HAULCAST_WEATHER_PROVIDER", default="")
+if HAULCAST_GEOCODING_PROVIDER not in ("", "fixture", "geoapify", "disabled") or any(
+    value not in ("", "fixture", "disabled")
+    for value in (HAULCAST_ROUTING_PROVIDER, HAULCAST_WEATHER_PROVIDER)
+):
+    raise ImproperlyConfigured("Unsupported Haulcast provider.")
+
 WEATHER_BATCH_SIZE = 50
 WEATHER_MAX_CONCURRENCY = 3
 HEATMAP_CELL_BUDGET = 200
@@ -71,6 +89,8 @@ LOGGING = {
     "formatters": {"json": {"()": "common.logging.JsonFormatter"}},
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json"}},
     "loggers": {
+        "httpx": {"handlers": [], "propagate": False, "level": "CRITICAL"},
+        "httpcore": {"handlers": [], "propagate": False, "level": "CRITICAL"},
         "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "common": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },

@@ -216,6 +216,14 @@ def test_production_refuses_fixture_mode(monkeypatch):
     with pytest.raises(ImproperlyConfigured, match="Fixture mode"):
         importlib.import_module("config.settings.production")
     monkeypatch.setenv("HAULCAST_USE_FIXTURES", "false")
+    for kind in ("GEOCODING", "ROUTING", "WEATHER"):
+        monkeypatch.delenv(f"HAULCAST_{kind}_PROVIDER", raising=False)
+    for kind in ("GEOCODING", "ROUTING", "WEATHER"):
+        name = f"HAULCAST_{kind}_PROVIDER"
+        monkeypatch.setenv(name, "fixture")
+        with pytest.raises(ImproperlyConfigured, match="Fixture mode"):
+            importlib.import_module("config.settings.production")
+        monkeypatch.delenv(name)
     prod = importlib.import_module("config.settings.production")
     assert prod.DEBUG is False
     assert prod.HAULCAST_USE_FIXTURES is False

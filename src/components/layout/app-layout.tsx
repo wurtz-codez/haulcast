@@ -1,3 +1,4 @@
+import type { Location } from '@/services/api/contracts'
 import { lazy, Suspense, useLayoutEffect, useState } from 'react'
 import {
   RouteComparison,
@@ -18,6 +19,7 @@ const TripForm = lazy(() =>
 
 export function AppLayout() {
   const [trip, setTrip] = useState<PlannedTrip | null>(null)
+  const [preview, setPreview] = useState<(Location | null)[]>([])
   const [editing, setEditing] = useState(true)
   const comparison = editing ? null : trip
 
@@ -55,7 +57,11 @@ export function AppLayout() {
             )}
             <Sidebar>
               <Suspense fallback={<LoadingSkeleton />}>
-                <TripForm onPlanned={showTrip} onClear={() => setTrip(null)} />
+                <TripForm
+                  onPreview={setPreview}
+                  onPlanned={showTrip}
+                  onClear={() => setTrip(null)}
+                />
               </Suspense>
             </Sidebar>
           </div>
@@ -66,7 +72,17 @@ export function AppLayout() {
             />
           )}
         </MobileBottomSheet>
-        <MapContainer trip={trip} />
+        <MapContainer
+          trip={
+            trip &&
+            (!editing ||
+              (preview[0]?.id === trip.origin.id &&
+                preview[1]?.id === trip.destination.id))
+              ? trip
+              : null
+          }
+          preview={preview}
+        />
       </main>
     </div>
   )
