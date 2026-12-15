@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const django = process.env.E2E_DJANGO === 'true'
+const api = 'http://127.0.0.1:8197'
 export default defineConfig({
   fullyParallel: true,
   testDir: './e2e',
@@ -13,14 +15,33 @@ export default defineConfig({
     },
     screenshot: 'only-on-failure',
   },
-  webServer: {
-    command:
-      'npm run dev -- --host 127.0.0.1 --port 5187 --strictPort --bypass-lock',
-    env: {
-      VITE_USE_MOCKS: 'true',
-      VITE_API_BASE_URL: '/api/v1',
-      VITE_MOCK_SCENARIO: '',
+  webServer: [
+    ...(django
+      ? [
+          {
+            command:
+              'backend/.venv/bin/python backend/manage.py runserver 127.0.0.1:8197 --noreload',
+            url: api + '/api/v1/health/',
+            env: {
+              DJANGO_SETTINGS_MODULE: 'config.settings.development',
+              DJANGO_CORS_ALLOWED_ORIGINS: 'http://127.0.0.1:5187',
+              HAULCAST_GEOCODING_PROVIDER: 'fixture',
+              HAULCAST_ROUTING_PROVIDER: 'fixture',
+              HAULCAST_WEATHER_PROVIDER: 'fixture',
+              REDIS_URL: '',
+            },
+          },
+        ]
+      : []),
+    {
+      command:
+        'npm run dev -- --host 127.0.0.1 --port 5187 --strictPort --bypass-lock',
+      env: {
+        VITE_USE_MOCKS: String(!django),
+        VITE_API_BASE_URL: django ? api + '/api/v1' : '/api/v1',
+        VITE_MOCK_SCENARIO: '',
+      },
+      url: 'http://127.0.0.1:5187',
     },
-    url: 'http://127.0.0.1:5187',
-  },
+  ],
 })

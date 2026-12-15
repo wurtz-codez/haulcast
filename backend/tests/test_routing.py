@@ -65,6 +65,8 @@ def test_plan(client, api, n):
     assert "40.0,-88.0:41.0,-87.0" in api.call_args.args[0]
     params = api.call_args.kwargs["params"]
     assert params["departAt"] == "2027-03-14T07:30:00Z"
+    assert not data["heatmap_available"]
+    assert params["routeRepresentation"] == "encodedPolyline"
     assert params["travelMode"] == "truck" and params["maxAlternatives"] == 2
     assert params["extendedRouteRepresentation"] == ["distance", "travelTime"]
     assert "vehicleWeight" not in params
@@ -189,3 +191,32 @@ def test_concurrent_duplicate(client, api):
             release.set()
         assert first.result().status_code == 200
     api.assert_called_once()
+
+
+@pytest.mark.parametrize("precision", [5, 7])
+def test_encoded_road(precision):
+    raw = route()
+    leg = raw["legs"][0]
+    leg.pop("points")
+    leg.update(encodedPolyline="_p~iF~ps|U_ulLnnqC_mqNvxq`@", encodedPolylinePrecision=precision)
+    r = tomtom.normalize_route(raw, START, "A")
+    assert r.coordinates == tuple(
+        (x / 10**precision, y / 10**precision)
+        for x, y in [(-12020000, 3850000), (-12095000, 4070000), (-12645300, 4325200)]
+    )
+    assert r.progress[-1].index == 2
+
+
+@pytest.mark.parametrize("encoded", ["?", "??_", "??!", "________", "~~~~~~B?"])
+def test_bad_encoding(encoded):
+    with pytest.raises(ValueError):
+        tomtom.leg_coordinates(dict(encodedPolyline=encoded, encodedPolylinePrecision=5))
+
+
+def test_routing_deadline_returns_actionable_error(client, monkeypatch):
+    monkeypatch.setattr(
+        tomtom.pool, "submit", Mock(return_value=Mock(result=Mock(side_effect=TimeoutError)))
+    )
+    response = plan(client)
+    assert response.status_code == 503
+    assert "routing timed out" in response.json()["detail"]

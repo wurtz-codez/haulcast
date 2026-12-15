@@ -56,9 +56,11 @@ def plan_trip(request):
                 load=request["load_weight_lbs"],
                 expires=time.time() + settings.TRIP_SNAPSHOT_TTL_SECONDS,
             )
+        result["heatmap_available"] = "roads" in snapshot
         save_snapshot(trip_id, snapshot)
         return result
     trip, forecast = plan_fixture(request, trip_id)
+    trip["heatmap_available"] = bool(forecast["cells"])
     save_snapshot(trip_id, {"trip": trip, "forecast": forecast})
     return trip
 

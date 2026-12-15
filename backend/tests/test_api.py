@@ -101,6 +101,7 @@ def test_reverse_routes_checkpoint_spacing_and_summary(client, interval):
         destination=PAYLOAD["origin"],
         interval_miles=interval,
     ).json()
+    assert trip["heatmap_available"]
     assert len(trip["routes"]) == 3
     for route in trip["routes"]:
         assert route["geometry"]["coordinates"][0][0] == pytest.approx(-96.797, abs=0.01)

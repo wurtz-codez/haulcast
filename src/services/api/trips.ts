@@ -74,6 +74,24 @@ export function usePlanTrip() {
   }
 }
 
+function sameGrid(a: HeatmapResponse, b: HeatmapResponse) {
+  return (
+    a.grid_id === b.grid_id &&
+    a.latitude_spacing === b.latitude_spacing &&
+    a.longitude_spacing === b.longitude_spacing &&
+    (a.cells === b.cells ||
+      (a.cells.length === b.cells.length &&
+        a.cells.every((cell, i) => {
+          const other = b.cells[i]
+          return (
+            cell.id === other.id &&
+            cell.lat === other.lat &&
+            cell.lng === other.lng
+          )
+        })))
+  )
+}
+
 function heatmapOptions(tripId: string, start: number, end: number) {
   return queryOptions({
     queryKey: ['heatmap', tripId, start, end],
@@ -88,11 +106,7 @@ function heatmapOptions(tripId: string, start: number, end: number) {
         6,
       ])
       if (first && start !== 0) {
-        if (
-          first.grid_id !== batch.grid_id ||
-          batch.cells.length !== first.cells.length ||
-          batch.cells.some((cell, i) => cell.id !== first.cells[i].id)
-        )
+        if (!sameGrid(first, batch))
           throw new Error('Inconsistent forecast grid')
         batch.cells = first.cells
       }
@@ -137,10 +151,7 @@ export function useForecastFrames(
   const aligned =
     grid?.trip_id === tripId &&
     current.data?.trip_id === tripId &&
-    grid.grid_id === current.data.grid_id &&
-    (grid.cells === current.data.cells ||
-      (grid.cells.length === current.data.cells.length &&
-        current.data.cells.every((c, i) => c.id === grid.cells[i].id)))
+    sameGrid(grid, current.data)
   return {
     grid,
     frame:

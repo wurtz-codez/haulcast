@@ -116,6 +116,7 @@ export const tripResponseSchema = z.object({
   recommended_route_id: z.string().nullable().default(null),
   explanation: z.string().default(''),
   warnings: z.array(z.string()).default([]),
+  heatmap_available: z.boolean().default(false),
   forecast_updated_at: instant.nullable(),
 })
 export const heatmapSchema = z.object({

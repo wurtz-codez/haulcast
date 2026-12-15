@@ -42,6 +42,7 @@ def test_public_grid(settings, monkeypatch):
         result = planner.plan_trip(
             dict(departure_time=departure, interval_miles=25, load_weight_lbs=load)
         )
+        assert result["heatmap_available"]
         trip = result["trip_id"]
         assert provider.call_count == load - 30000
         assert result["recommended_route_id"] == ("A" if load == 30000 else None)

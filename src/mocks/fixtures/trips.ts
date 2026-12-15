@@ -172,6 +172,7 @@ export function createTrip(
   return {
     trip_id: crypto.randomUUID(),
     routes,
+    heatmap_available: routes.length > 0,
     recommended_route_id: winner?.id ?? null,
     explanation,
     warnings: routes.some(({ summary }) => summary.unknown_miles > 0)

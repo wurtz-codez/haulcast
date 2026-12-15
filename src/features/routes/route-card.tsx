@@ -51,7 +51,7 @@ export function RouteCard({ route, recommended, destinationZone }: Props) {
           ? 'Eligible'
           : summary.unknown_miles === route.distance_miles
             ? route.checkpoints.some((p) => p.weather)
-              ? 'Risk pending'
+              ? 'Incomplete coverage'
               : 'Weather unavailable'
             : 'Excluded'}
       </span>

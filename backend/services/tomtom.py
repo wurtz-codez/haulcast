@@ -39,6 +39,43 @@ def point(row):
     return x, y
 
 
+def leg_coordinates(leg: dict):
+    if "points" in leg:
+        points = leg["points"]
+        if not isinstance(points, list):
+            raise ValueError("Invalid leg points")
+        return [point(row) for row in points]
+
+    encoded = leg["encodedPolyline"]
+    precision = leg["encodedPolylinePrecision"]
+    if not isinstance(encoded, str) or type(precision) is not int or precision not in (5, 7):
+        raise ValueError("Invalid encoded leg")
+    scale = 10**precision
+    # TomTom encodes signed latitude/longitude deltas in five-bit groups.
+    coords = []
+    total = [0, 0]
+    axis = value = shift = 0
+    for char in encoded:
+        digit = ord(char) - 63
+        if not 0 <= digit <= 63 or shift > 30:
+            raise ValueError("Invalid polyline digit")
+        value |= (digit & 31) << shift
+        if digit & 32:
+            shift += 5
+            continue
+        total[axis] += ~(value >> 1) if value & 1 else value >> 1
+        shift = value = 0
+        if axis:
+            lat, lng = total
+            if abs(lat) > 90 * scale or abs(lng) > 180 * scale:
+                raise ValueError("Invalid route coordinate")
+            coords.append((lng / scale, lat / scale))
+        axis ^= 1
+    if shift or axis:
+        raise ValueError("Truncated encoded leg")
+    return coords
+
+
 def progress_records(rows, indices, meters, seconds):
     records = []
     last_index = -1
@@ -74,14 +111,13 @@ def normalize_route(raw, departure, letter):
     indices = []
     legs = []
     for leg in raw["legs"]:
-        points = leg["points"]
-        if not isinstance(points, list) or len(points) < 2:
+        points = leg_coordinates(leg)
+        if len(points) < 2:
             raise ValueError
-        if coordinates and point(points[0]) != coordinates[-1]:
+        if coordinates and points[0] != coordinates[-1]:
             raise ValueError
         start = max(len(coordinates) - 1, 0)
-        for i, row in enumerate(points):
-            xy = point(row)
+        for i, xy in enumerate(points):
             if coordinates and i == 0:
                 continue
             if not coordinates or xy != coordinates[-1]:
@@ -182,7 +218,7 @@ def fetch(path, departure, deadline):
         "travelMode": "truck",
         "routeType": "fastest",
         "maxAlternatives": 2,
-        "routeRepresentation": "polyline",
+        "routeRepresentation": "encodedPolyline",
         "extendedRouteRepresentation": ["distance", "travelTime"],
         "traffic": "true",
         "departAt": instant(departure),
@@ -254,7 +290,9 @@ def calculate(request):
                 cache.delete(slot)
         finally:
             cache.delete(key)
-    except (RedisError, OSError, TimeoutError):
+    except TimeoutError:
+        raise ProviderUnavailable("Truck routing timed out. Please retry your trip.") from None
+    except (RedisError, OSError):
         raise ProviderUnavailable() from None
     start = time.monotonic()
     routes, warnings = normalize(data, departure)

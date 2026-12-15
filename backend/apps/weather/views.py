@@ -27,4 +27,7 @@ class CorridorForecastView(APIView):
     def get(self, request, trip_id):
         hours = HeatmapRangeSerializer(data=request.query_params.dict())
         hours.is_valid(raise_exception=True)
-        return Response(corridor_forecast(trip_id, **hours.validated_data))
+        return Response(
+            corridor_forecast(trip_id, **hours.validated_data),
+            headers={"Cache-Control": "no-store"},
+        )

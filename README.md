@@ -2,7 +2,7 @@
 
 A driver planning a trip needs to know what conditions to expect **when the truck reaches each stretch of road**. This React and Django project compares three routes using forecast weather, departure time, load weight and travel duration.
 
-**Phase 12** supports live TomTom alternatives, ETA-specific Open-Meteo weather, cargo risk and route recommendations. The recorded demo includes the interactive 49-hour overlay. Live grid delivery is disabled pending TomTom permissions. See the [risk engine](backend/docs/RISK_ENGINE.md) and [API contract](FRONTEND.md).
+**Phase 13** connects the React app to Django for live TomTom alternatives, ETA-specific Open-Meteo weather, cargo risk and route recommendations. The recorded demo includes the interactive 49-hour overlay. Live grid delivery is disabled pending TomTom permissions. See the [risk engine](backend/docs/RISK_ENGINE.md) and [API contract](FRONTEND.md).
 
 ## Driver workflow
 
@@ -67,11 +67,13 @@ For example, a route with zero Severe miles and 20 High miles ranks ahead of one
 
 ## Development and verification
 
-Install dependencies with `npm ci` and start the frontend with `npm run dev`. Mock mode is on by default in development. Select **Chicago, Illinois, US** and **Dallas, Texas, US** in either order to get three routes. Other fixture cities are searchable and return an empty route result. The basemap uses OpenFreeMap tiles over the internet.
+Run Django using the [backend setup](backend/README.md), then run `npm ci` and `npm run dev` at the repository root. By default the Vite development server forwards `/api/v1/` to Django on 127.0.0.1 port 8000. The backend provider settings select live or recorded data.
+
+For a frontend-only demo, explicitly set `VITE_USE_MOCKS=true` in the active development environment and restart Vite. Select **Chicago, Illinois, US** and **Dallas, Texas, US** in either order to get three routes. Other fixture cities are searchable and return an empty route result. The basemap uses OpenFreeMap tiles over the internet.
 
 The demo centerlines were captured from OSRM using OpenStreetMap road data and simplified for the fixture. Weather is synthetic. To reproduce API failure states, set `VITE_MOCK_SCENARIO` in `.env.local` to `missing-forecasts`, `unavailable-routes` or `server-error` and restart Vite. The mock API also rejects invalid requests with HTTP 400.
 
-Set `VITE_USE_MOCKS=false` and point `VITE_API_BASE_URL` at the Django API root ending in `/api/v1` when that service is available. Run `npm run lint`, `npm run typecheck`, `npm run test:run`, `npm run format:check` and `npm run build` to verify changes.
+Use `VITE_API_BASE_URL` to override the default path for a separate Django host. Production requires an API host or a same-origin reverse proxy. Run `npm run lint`, `npm run typecheck`, `npm run test:run`, `npm run format:check` and `npm run build` to verify changes.
 
 The Vite app lives at the repository root. See [backend/README.md](./backend/README.md) for Django setup and fixture API verification.
 
@@ -84,4 +86,4 @@ The Vite app lives at the repository root. See [backend/README.md](./backend/REA
 
 Forecasts are estimates. Sample spacing can miss local hazards, and routing providers may return fewer than three distinct alternatives. Show coverage gaps explicitly. Confirm truck restrictions separately before claiming truck-specific routing. The assignment covers weather-based comparison and does not require live navigation, driver accounts or trip history.
 
-Run `npx playwright install chromium` once, then `npm run test:e2e` for desktop and mobile trip journeys. The suite uses a local map style with real MapLibre rendering and mock trip data. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an existing compatible Chromium binary.
+Run `npx playwright install chromium` once, then `npm run test:e2e` for desktop and mobile trip journeys. The standard suite runs against MSW. Run `E2E_DJANGO=true npm run test:e2e` to start a separate local Django fixture server and exercise the same journeys through HTTP. Both use real MapLibre rendering with a local style. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an existing compatible Chromium binary.

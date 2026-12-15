@@ -99,6 +99,8 @@ try {
     page.getByRole('heading', { name: '3 routes found' }),
   ).toBeVisible()
   if (live) {
+    if (!trip.heatmap_available)
+      await expect(page.getByLabel('Corridor forecast')).toHaveCount(0)
     const weather = process.env.HAULCAST_WEATHER_PROVIDER === 'openmeteo'
     if (weather) {
       expect(trip.forecast_updated_at).toBeTruthy()

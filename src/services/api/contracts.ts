@@ -75,6 +75,7 @@ export interface TripResponse {
   recommended_route_id: string | null
   explanation: string
   warnings: string[]
+  heatmap_available: boolean
   forecast_updated_at: string | null
 }
 

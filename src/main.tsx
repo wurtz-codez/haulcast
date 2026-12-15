@@ -6,10 +6,7 @@ import App from './App.tsx'
 
 async function start() {
   const root = createRoot(document.getElementById('root')!)
-  if (
-    import.meta.env.DEV &&
-    (import.meta.env.VITE_USE_MOCKS ?? 'true') === 'true'
-  ) {
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true') {
     try {
       const { worker } = await import('@/mocks/browser')
       await worker.start({ onUnhandledFrame: 'bypass' })

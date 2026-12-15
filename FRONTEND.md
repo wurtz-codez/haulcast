@@ -1,6 +1,6 @@
 # Haulcast frontend API
 
-The client joins the paths below to `VITE_API_BASE_URL` (default `/api/v1`). Set it to a same-origin path or a full HTTPS API root including the version. A trailing slash is optional on the root. Restart Vite after changing the environment. All endpoints use JSON and trailing slashes. Set `VITE_USE_MOCKS=false` for development against Django. Production always skips mock startup. Vite variables are public, so keep provider credentials on the server. Allow the frontend origin in Django's CORS configuration if the origins differ.
+The client joins the paths below to `VITE_API_BASE_URL` (default `/api/v1`). Set it to a same-origin path or a full HTTPS API root including the version. A trailing slash is optional on the root. Restart Vite after changing the environment. All endpoints use JSON and trailing slashes. Development defaults to Django via a Vite proxy to `http://127.0.0.1:8000`. Enable MSW explicitly with `VITE_USE_MOCKS=true`. Production always skips mock startup. Vite variables are public, so keep provider credentials on the server. Allow the frontend origin in Django's CORS configuration if the origins differ.
 
 The TypeScript definitions live in [contracts.ts](src/services/api/contracts.ts) and response parsing in [schemas.ts](src/services/api/schemas.ts). Coordinates are WGS84 decimal degrees. GeoJSON positions are ordered longitude, latitude. Every timestamp includes an offset or Z. Return UTC for response instants and use IANA zone names for display.
 
@@ -50,7 +50,9 @@ Return a new immutable trip snapshot with HTTP 200. The client uses the ID as th
 
 The server owns low, moderate, high, severe, no-travel and unknown classifications. All zero to three alternatives remain selectable. The optional runner_up_route_id identifies the second eligible route. Show the server explanation for that comparison. Older fixtures retain their comparison in response order.
 
-### Routing before weather assessment
+### Checkpoint and overlay availability
+
+The trip boolean `heatmap_available` controls overlay visibility and fetching independently of checkpoint coverage. Missing flags default to false. Checkpoints remain inspectable even if every forecast is unavailable. Batches must match the trip ID, grid ID, ordered IDs, coordinates and cell spacing.
 
 Live plans sample the road at the selected interval. Wind matches the ETA and forecast_time marks the precipitation hour end. A partial observation can have null weather and a conclusive No Travel reason. forecast_updated_at records the oldest used retrieval. Live heatmap cells and frames are empty unless the server enables approved storage.
 

@@ -9,6 +9,7 @@ import { AppLayout } from '@/components/layout/app-layout'
 import type { ReactNode } from 'react'
 import type { FeatureCollection, LineString, Point } from 'geojson'
 import { useRouteSelection } from '@/stores/route-selection'
+import TripMap from '@/features/routes/trip-map'
 import { RouteLayer } from '@/features/routes/route-layer'
 import { RouteComparison } from '@/features/routes/route-comparison'
 import { createTrip } from '@/mocks/fixtures/trips'
@@ -390,4 +391,35 @@ test('blocks duplicate submissions and aborts a pending plan when the inputs cha
   expect(
     await screen.findByRole('button', { name: 'Plan route' }),
   ).toBeEnabled()
+})
+
+test('keeps checkpoint inspection and the legend available without a grid or weather', async () => {
+  const [origin, destination] = locations
+  const request = {
+    origin,
+    destination,
+    departure_time: '2026-12-20T08:00:00-06:00',
+    origin_timezone: origin.zone,
+    load_weight_lbs: 0,
+    interval_miles: 25 as const,
+  }
+  const result = createTrip(request, false, false)
+  result.heatmap_available = false
+  result.forecast_updated_at = null
+  const route = result.routes[0]
+  for (const point of route.checkpoints) {
+    point.weather = null
+    point.risk = 'unknown'
+    point.reasons = ['Forecast unavailable.']
+  }
+  useRouteSelection.getState().selectRoute(route.id)
+  render(<TripMap trip={{ request, origin, destination, result }} />)
+  expect(screen.queryByLabelText('Forecast hour')).toBeNull()
+  expect(screen.getByText('Route risk levels')).toBeInTheDocument()
+  await userEvent
+    .setup()
+    .selectOptions(screen.getByLabelText('Weather checkpoints'), '1')
+  expect(screen.getByLabelText('Checkpoint weather')).toHaveTextContent(
+    'Forecast unavailable.',
+  )
 })

@@ -14,7 +14,7 @@ uv run python manage.py migrate
 uv run python manage.py runserver 127.0.0.1:8000
 ```
 
-Development can start without copying the example. To point the frontend at this server, set `VITE_USE_MOCKS=false` and `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1` in the root `.env.local` and restart Vite. The root app can still run with MSW enabled.
+Development can start without copying the example. The default Vite proxy forwards API requests here. Existing local Vite overrides still take precedence. Use `VITE_USE_MOCKS=false` for Django.
 
 For ASGI locally, use `DJANGO_SETTINGS_MODULE=config.settings.development uv run uvicorn config.asgi:application --host 127.0.0.1 --port 8000` from `backend/`. Both ASGI and WSGI default to production settings without an explicit settings module.
 
@@ -69,9 +69,9 @@ Cache keys separate provider, language, global scope, limit and hashed normalize
 
 Use the preceding setup with `HAULCAST_GEOCODING_PROVIDER=geoapify`, `HAULCAST_ROUTING_PROVIDER=tomtom` and `HAULCAST_WEATHER_PROVIDER=fixture` in development. Supply TOMTOM_API_KEY in backend/.env and restart Django. Missing keys produce sanitized 503 responses. Set routing back to fixture to use the recorded corridor. Production must disable fixtures including the weather setting.
 
-One [Calculate Route v1](https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route) GET uses latitude,longitude pairs, truck mode, fastest routing, traffic, UTC departAt, maxAlternatives=2, polyline and repeated extendedRouteRepresentation for distance and travelTime. No cargo weight, dimensions, axle limits or gross weight are sent. These are generic truck routes. They cannot establish clearance or suitability for a particular vehicle. No turn instructions requested. Names default to Route A–C when road numbers are absent.
+One [Calculate Route v1](https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route) GET uses latitude,longitude pairs, truck mode, fastest routing, traffic, UTC departAt, maxAlternatives=2, encodedPolyline and repeated extendedRouteRepresentation for distance and travelTime. No cargo weight, dimensions, axle limits or gross weight are sent. These are generic truck routes. They cannot establish clearance or suitability for a particular vehicle. No turn instructions requested. Names default to Route A–C when road numbers are absent.
 
-The adapter validates coordinates, contiguous legs, totals and sparse cumulative anchors. It removes consecutive duplicates, remaps progress indices, preserves provider order and drops identical paths. Convert meters using 1609.344 m/mi and add travel seconds in UTC. The sampler interpolates between sparse anchors. Provider no-route or map-matching responses give an empty result. Other provider failures return 503 or 429 without fixture substitution.
+The adapter decodes signed latitude and longitude deltas at the declared precision (5 or 7), retains all road vertices and accepts original point arrays. It validates coordinates, contiguous legs, totals and sparse cumulative anchors. It removes consecutive duplicates, remaps progress indices, preserves provider order and drops identical paths. Convert meters using 1609.344 m/mi and add travel seconds in UTC. The sampler interpolates between sparse anchors. Provider no-route or map-matching responses give an empty result. Other provider failures return 503 or 429 without fixture substitution.
 
 Without Open-Meteo, all sampled checkpoints remain Unknown. Live plans store only an empty forecast marker by default. Keep LIVE_HEATMAP_ENABLED=false until route display, attribution and temporary derived storage are authorized. Shared Redis is required for live weather. See the [risk engine](docs/RISK_ENGINE.md) and [verification](docs/INTEGRATION_REPORT.md).
 

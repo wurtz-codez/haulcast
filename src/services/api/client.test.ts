@@ -42,3 +42,25 @@ test('targets a configurable versioned Django root with a single slash', async (
     vi.resetModules()
   }
 })
+
+test('shows actionable Django validation and timeout errors', () => {
+  const config = { headers: new AxiosHeaders() }
+  const error = new AxiosError('', '', config, undefined, {
+    config,
+    headers: {},
+    status: 400,
+    statusText: 'Bad Request',
+    data: {
+      detail: 'Check trip details.',
+      fields: {
+        departure_time: ['Departure offset must match the origin timezone.'],
+      },
+    },
+  })
+  expect(apiErrorMessage(error, 'Failed')).toBe(
+    'Departure offset must match the origin timezone.',
+  )
+  expect(apiErrorMessage(new AxiosError('', 'ECONNABORTED'), 'Failed')).toMatch(
+    /timed out/,
+  )
+})

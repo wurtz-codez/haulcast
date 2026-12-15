@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import type { TripResponse } from '../src/services/api/contracts.ts'
 
 async function localMap(page: Page) {
-  // MSW handles the API. Only the external style is replaced, keeping real WebGL.
+  // Only replace the external style, keeping real WebGL.
   await page.addInitScript(() => {
     const fetchOriginal = window.fetch
     window.fetch = (input, init) => {
@@ -36,6 +36,10 @@ async function submit(page: Page): Promise<TripResponse> {
   await page.getByRole('button', { name: 'Plan route' }).click()
   const trip = await response
   expect(trip.ok()).toBe(true)
+  if (process.env.E2E_DJANGO === 'true') {
+    expect(trip.fromServiceWorker()).toBe(false)
+    expect(new URL(trip.url()).port).toBe('8197')
+  }
   await expect(
     page.getByRole('heading', { name: '3 routes found' }),
   ).toBeVisible()
@@ -89,6 +93,7 @@ for (const [width, height] of sizes) {
         .getByText('10 mi', { exact: true })
         .click()
       const trip = await submit(page)
+      expect(trip.heatmap_available).toBe(true)
       const recommended = trip.routes.find(
         (r) => r.id === trip.recommended_route_id,
       )!

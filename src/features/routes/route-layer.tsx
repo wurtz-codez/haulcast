@@ -155,9 +155,7 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
       {active && (
         <>
           <CheckpointLayer route={active} hovered={hoveredPoint} />
-          {trip.result.forecast_updated_at && (
-            <WeatherControls route={active} request={trip.request} />
-          )}
+          <WeatherControls route={active} request={trip.request} />
         </>
       )}
       {labels.map(

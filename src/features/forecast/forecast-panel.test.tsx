@@ -168,3 +168,17 @@ test('uses server pitch even for a single cell', () => {
   expect(ring[1][0] - ring[0][0]).toBeCloseTo(0.6)
   expect(ring[2][1] - ring[1][1]).toBeCloseTo(0.4)
 })
+
+test('rejects shifted grid centers even when cell IDs match', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (_, config) => {
+    const start = (config?.params as { start: number }).start
+    const batch = response('first', start)
+    if (start) batch.data.cells = cells.map((p) => ({ ...p, lat: p.lat + 0.1 }))
+    return batch
+  })
+  setup()
+  await screen.findByTestId('fill')
+  seek(48)
+  expect(await screen.findByText('Forecast failed')).toBeVisible()
+  expect(fill()).toBeEmptyDOMElement()
+})
