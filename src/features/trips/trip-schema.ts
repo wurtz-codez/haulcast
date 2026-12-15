@@ -1,7 +1,8 @@
 import { formatInTimeZone } from 'date-fns-tz'
 import { z } from 'zod'
 
-import { citySchema } from './city-search'
+import { locationSchema } from '@/services/api/schemas'
+import type { TripRequest } from '@/services/api/contracts'
 
 export function departureOptions(localTime: string, zone: string) {
   if (
@@ -31,8 +32,8 @@ export const tripSchema = z
   .object({
     origin: z.string(),
     destination: z.string(),
-    originCity: citySchema.nullable(),
-    destinationCity: citySchema.nullable(),
+    originCity: locationSchema.nullable(),
+    destinationCity: locationSchema.nullable(),
     departure: z.string().min(1, 'Enter a departure date and time.'),
     occurrence: z.string(),
     weight: z
@@ -54,7 +55,7 @@ export const tripSchema = z
     message: 'Select a destination from the list.',
     when: () => true,
   })
-  .transform((values, ctx) => {
+  .transform((values, ctx): TripRequest => {
     const { originCity: origin, destinationCity: destination } = values
     if (!origin || !destination) return z.NEVER
 
@@ -91,6 +92,8 @@ export const tripSchema = z
         options.find((option) => option === values.occurrence) ?? options[0]!,
       origin_timezone: origin.zone,
       load_weight_lbs: values.weight,
-      interval_miles: Number(values.spacing),
+      interval_miles: { '10': 10, '25': 25, '50': 50 }[
+        values.spacing
+      ] as TripRequest['interval_miles'],
     }
   })

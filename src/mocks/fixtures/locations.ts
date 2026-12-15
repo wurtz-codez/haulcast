@@ -1,0 +1,58 @@
+import type { Location } from '@/services/api/contracts'
+
+export const locations: Location[] = [
+  {
+    id: 'chicago',
+    label: 'Chicago, Illinois, US',
+    lat: 41.8781,
+    lng: -87.6298,
+    region: 'Illinois',
+    zone: 'America/Chicago',
+    country: 'US',
+  },
+  {
+    id: 'dallas',
+    label: 'Dallas, Texas, US',
+    lat: 32.7767,
+    lng: -96.797,
+    region: 'Texas',
+    zone: 'America/Chicago',
+    country: 'US',
+  },
+  {
+    id: 'denver',
+    label: 'Denver, Colorado, US',
+    lat: 39.7392,
+    lng: -104.9903,
+    region: 'Colorado',
+    zone: 'America/Denver',
+    country: 'US',
+  },
+  {
+    id: 'new-york',
+    label: 'New York, New York, US',
+    lat: 40.7128,
+    lng: -74.006,
+    region: 'New York',
+    zone: 'America/New_York',
+    country: 'US',
+  },
+  {
+    id: 'springfield-il',
+    label: 'Springfield, Illinois, US',
+    lat: 39.7817,
+    lng: -89.6501,
+    region: 'Illinois',
+    zone: 'America/Chicago',
+    country: 'US',
+  },
+  {
+    id: 'springfield-mo',
+    label: 'Springfield, Missouri, US',
+    lat: 37.209,
+    lng: -93.2923,
+    region: 'Missouri',
+    zone: 'America/Chicago',
+    country: 'US',
+  },
+]

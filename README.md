@@ -2,7 +2,7 @@
 
 A driver planning a trip needs to know what conditions to expect **when the truck reaches each stretch of road**. This React and Django project will compare three routes using forecast weather, departure time, load weight and travel duration.
 
-**Status — design stage.** This repository guide describes the proposed implementation. Runnable source, verified installation commands, hosted demo and Loom walkthrough are pending. See [IMPLEMENTATION.md](./IMPLEMENTATION.md) for algorithms, API contracts and acceptance tests.
+**Status — frontend demo.** You can search for cities and plan a trip using mock routes and forecasts. The workflow below describes the intended full app. See [IMPLEMENTATION.md](./IMPLEMENTATION.md) for algorithms, API contracts and acceptance tests.
 
 ## Driver workflow
 
@@ -36,13 +36,13 @@ flowchart TD
 
 The diagram shows processing dependencies. Django returns ranked routes and heatmap frames to React through the corresponding endpoints.
 
-| Layer | Proposed tools and responsibilities |
-| --- | --- |
-| Browser | React, TypeScript, Vite and MapLibre GL JS for the form, route layers, checkpoints and forecast controls |
-| Application | Django, Django REST Framework and HTTPX for validation, provider calls and response assembly |
-| Spatial analysis | PyProj and Shapely for distances, interpolation and corridor geometry |
-| Temporary state | Redis for expiring trip snapshots and shared forecast data |
-| External services | Geocoding, alternative routing, weather forecasts and map tiles. Provider selection is pending |
+| Layer             | Proposed tools and responsibilities                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
+| Browser           | React, TypeScript, Vite and MapLibre GL JS for the form, route layers, checkpoints and forecast controls |
+| Application       | Django, Django REST Framework and HTTPX for validation, provider calls and response assembly             |
+| Spatial analysis  | PyProj and Shapely for distances, interpolation and corridor geometry                                    |
+| Temporary state   | Redis for expiring trip snapshots and shared forecast data                                               |
+| External services | Geocoding, alternative routing, weather forecasts and map tiles. Provider selection is pending           |
 
 ## How recommendations work
 
@@ -59,13 +59,19 @@ For example, a route with zero Severe miles and 20 High miles ranks ahead of one
 
 ## Proposed API
 
-| Method and path | Purpose |
-| --- | --- |
-| `GET /api/v1/locations/search/?q=...` | Resolve place names to coordinates and time zones |
-| `POST /api/v1/trips/plan/` | Return route geometry, checkpoints, segment risks, summaries and recommendation |
-| `GET /api/v1/trips/{trip_id}/heatmap/?start=0&end=5` | Return a range of hourly frames for the selected trip |
+| Method and path                                      | Purpose                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `GET /api/v1/locations/search/?q=...`                | Resolve place names to coordinates and time zones                               |
+| `POST /api/v1/trips/plan/`                           | Return route geometry, checkpoints, segment risks, summaries and recommendation |
+| `GET /api/v1/trips/{trip_id}/heatmap/?start=0&end=5` | Return a range of hourly frames for the selected trip                           |
 
 ## Development and verification
+
+Install dependencies with `npm ci` and start the frontend with `npm run dev`. Mock mode is on by default in development. Select **Chicago, Illinois, US** and **Dallas, Texas, US** in either order to get three routes. Other fixture cities are searchable and return an empty route result. The basemap uses OpenFreeMap tiles over the internet.
+
+The demo centerlines were captured from OSRM using OpenStreetMap road data and simplified for the fixture. Weather is synthetic. To reproduce API failure states, set `VITE_MOCK_SCENARIO` in `.env.local` to `missing-forecasts`, `unavailable-routes` or `server-error` and restart Vite. The mock API also rejects invalid requests with HTTP 400.
+
+Set `VITE_USE_MOCKS=false` and point `VITE_API_BASE_URL` at the Django API root ending in `/api/v1` when that service is available. Run `npm run lint`, `npm run typecheck`, `npm run test:run`, `npm run format:check` and `npm run build` to verify changes.
 
 Keep the two Markdown files together at the repository root. Plan for a `frontend/` Vite app and a `backend/` Django project with provider adapters, calculation services and tests.
 

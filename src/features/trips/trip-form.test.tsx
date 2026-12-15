@@ -1,33 +1,27 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest'
+import { createHandlers } from '@/mocks/handlers'
+import { api } from '@/services/api/client'
 import { TripForm } from './trip-form'
 import { departureOptions } from './trip-schema'
 
+const server = setupServer(...createHandlers('', 100))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
-  vi.unstubAllEnvs()
-  vi.unstubAllGlobals()
+  server.resetHandlers()
+  vi.restoreAllMocks()
 })
+afterAll(() => server.close())
 
-test('validates selected cities and submits a trip with the origin offset', async () => {
-  vi.stubEnv('VITE_MAPTILER_API_KEY', 'test-key')
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      const city = url.includes('/dal.json')
-        ? {
-            id: 'dallas',
-            place_name: 'Dallas, Texas, US',
-            center: [-96.797, 32.7767],
-          }
-        : {
-            id: 'chicago',
-            place_name: 'Chicago, Illinois, US',
-            center: [-87.6298, 41.8781],
-          }
-      return Response.json({ features: [city] })
-    }),
+test('selects search results and submits a trip to the mock API', async () => {
+  const submitRequest = vi.spyOn(api, 'post')
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TripForm />
+    </QueryClientProvider>,
   )
-  render(<TripForm />)
   const origin = screen.getByLabelText('Starting point')
   const destination = screen.getByLabelText('Destination')
   const submit = screen.getByRole('button', { name: 'Plan route' })
@@ -69,9 +63,26 @@ test('validates selected cities and submits a trip with the origin offset', asyn
   expect(destination).toHaveValue('Dallas, Texas, US')
   fireEvent.click(screen.getByRole('radio', { name: '50 mi' }))
   fireEvent.click(submit)
-  expect(
-    await screen.findByText(/Trip validated for 2026-12-20T08:00:00-06:00/),
-  ).toBeVisible()
+  expect(await screen.findByText(/Finding routes/)).toBeVisible()
+  expect(await screen.findByText('3 routes found')).toBeVisible()
+  expect(submitRequest).toHaveBeenCalledWith('/trips/plan/', {
+    origin: { lat: 41.8781, lng: -87.6298 },
+    destination: { lat: 32.7767, lng: -96.797 },
+    departure_time: '2026-12-20T08:00:00-06:00',
+    origin_timezone: 'America/Chicago',
+    load_weight_lbs: 0,
+    interval_miles: 50,
+  })
+
+  server.use(...createHandlers('unavailable-routes', 0))
+  fireEvent.click(submit)
+  expect(await screen.findByText(/No routes available/)).toBeVisible()
+
+  server.resetHandlers(...createHandlers('server-error', 0))
+  fireEvent.click(submit)
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Trip planning is temporarily unavailable.',
+  )
 
   fireEvent.click(
     screen.getByRole('button', { name: 'Swap origin and destination' }),

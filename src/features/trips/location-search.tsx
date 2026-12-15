@@ -1,10 +1,12 @@
 import { useEffect, useState, type ComponentPropsWithRef } from 'react'
-import { searchCities, type City } from './city-search'
+import { apiErrorMessage } from '@/services/api/client'
+import type { Location } from '@/services/api/contracts'
+import { useLocations } from '@/services/api/trips'
 
 type LocationSearchProps = Omit<ComponentPropsWithRef<'input'>, 'onSelect'> & {
   id: string
   value: string
-  onSelect: (city: City) => void
+  onSelect: (city: Location) => void
 }
 
 export function LocationSearch({
@@ -17,37 +19,20 @@ export function LocationSearch({
 }: LocationSearchProps) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
-  const key = import.meta.env.VITE_MAPTILER_API_KEY?.trim()
   const query = value.trim()
-  const [result, setResult] = useState<{
-    query: string
-    cities: City[] | null
-  }>()
-  const canSearch = open && !!key && query.length >= 2
-  const current = canSearch && result?.query === query ? result : undefined
-  const matches = current?.cities ?? []
+  const [debounced, setDebounced] = useState('')
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setTimeout(() => setDebounced(query), 250)
+    return () => window.clearTimeout(timer)
+  }, [open, query])
+
+  const ready = open && debounced === query && query.length >= 2
+  const search = useLocations(ready ? query : '')
+  const matches = search.data ?? []
   const listId = id + '-suggestions'
 
-  useEffect(() => {
-    if (!open || !key || query.length < 2) return
-
-    const controller = new AbortController()
-    const timer = window.setTimeout(async () => {
-      try {
-        const cities = await searchCities(query, key, controller.signal)
-        if (!controller.signal.aborted) setResult({ query, cities })
-      } catch {
-        if (!controller.signal.aborted) setResult({ query, cities: null })
-      }
-    }, 250)
-
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [open, key, query])
-
-  function select(city: City) {
+  function select(city: Location) {
     onSelect(city)
     setOpen(false)
     setActive(-1)
@@ -131,15 +116,16 @@ export function LocationSearch({
           </ul>
         ) : (
           <p role="status" className="text-muted-foreground mt-1 text-xs">
-            {!key
-              ? 'Live city search requires a MapTiler key.'
-              : query.length < 2
-                ? 'Type at least two characters.'
-                : !current
-                  ? 'Searching cities…'
-                  : current.cities === null
-                    ? 'City search unavailable. Edit your search or reopen the field to retry.'
-                    : 'No matching cities.'}
+            {query.length < 2
+              ? 'Type at least two characters.'
+              : !ready || search.isPending
+                ? 'Searching cities…'
+                : search.isError
+                  ? apiErrorMessage(
+                      search.error,
+                      'City search unavailable. Try another search.',
+                    )
+                  : 'No matching cities.'}
           </p>
         ))}
     </>

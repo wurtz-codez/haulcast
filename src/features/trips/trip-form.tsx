@@ -1,9 +1,10 @@
-import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowDownUp, Route } from 'lucide-react'
 import { useForm, useWatch } from 'react-hook-form'
 import type { z } from 'zod'
 import { Button } from '@/components/ui/button'
+import { apiErrorMessage } from '@/services/api/client'
+import { usePlanTrip } from '@/services/api/trips'
 import { LocationSearch } from './location-search'
 import { departureOptions, tripSchema } from './trip-schema'
 
@@ -21,7 +22,7 @@ const fieldClass =
   'border-border bg-background aria-invalid:border-risk-severe mt-1 block w-full min-w-0 rounded-lg border px-3 py-2 text-sm'
 
 export function TripForm() {
-  const [receipt, setReceipt] = useState('')
+  const plan = usePlanTrip()
   const {
     control,
     register,
@@ -74,34 +75,18 @@ export function TripForm() {
     setValue('originCity', destinationCity)
     setValue('destinationCity', originCity)
     setValue('occurrence', '')
-    setReceipt('')
+    plan.reset()
   }
 
   return (
     <form
       noValidate
       className="border-border bg-surface space-y-3 rounded-xl border p-4 shadow-sm"
-      onChange={() => setReceipt('')}
-      onSubmit={handleSubmit((trip) =>
-        setReceipt(
-          `Trip validated for ${trip.departure_time} (${trip.origin_timezone}). Route results will appear once routing is connected.`,
-        ),
-      )}
+      onChange={() => plan.reset()}
+      onSubmit={handleSubmit((trip) => plan.mutate(trip))}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-muted-foreground text-xs">
-          City data ©{' '}
-          <a className="underline" href="https://www.maptiler.com/copyright/">
-            MapTiler
-          </a>{' '}
-          ©{' '}
-          <a
-            className="underline"
-            href="https://www.openstreetmap.org/copyright"
-          >
-            OpenStreetMap contributors
-          </a>
-        </p>
+        <p className="text-muted-foreground text-xs">Search for a city.</p>
         <Button
           type="button"
           variant="outline"
@@ -128,7 +113,7 @@ export function TripForm() {
                 shouldValidate: !!errors[field],
               })
               if (field === 'origin') setValue('occurrence', '')
-              setReceipt('')
+              plan.reset()
             }}
             required
             placeholder={field === 'origin' ? 'e.g. Chicago' : 'e.g. Dallas'}
@@ -227,24 +212,48 @@ export function TripForm() {
         </div>
       </fieldset>
       <div className="flex gap-2">
-        <Button type="submit" className="flex-1">
-          <Route size={16} aria-hidden="true" /> Plan route
+        <Button type="submit" className="flex-1" disabled={plan.isPending}>
+          <Route size={16} aria-hidden="true" />
+          {plan.isPending ? 'Planning…' : 'Plan route'}
         </Button>
         <Button
           type="button"
           variant="outline"
           onClick={() => {
             reset(defaults, { keepFieldsRef: true })
-            setReceipt('')
+            plan.reset()
             setFocus('origin')
           }}
         >
           Clear
         </Button>
       </div>
-      <p role="status" className="text-muted-foreground text-xs empty:hidden">
-        {receipt}
-      </p>
+      {plan.isError && (
+        <p role="alert" className="text-xs text-red-700">
+          {apiErrorMessage(plan.error, 'Could not plan this trip. Try again.')}
+        </p>
+      )}
+      <div
+        role="status"
+        className="text-muted-foreground space-y-1 text-xs empty:hidden"
+      >
+        {plan.isPending && (
+          <p>Finding routes and checking forecast coverage…</p>
+        )}
+        {plan.data && (
+          <>
+            {plan.data.routes.length > 0 && (
+              <p className="text-foreground font-medium">
+                {plan.data.routes.length} routes found
+              </p>
+            )}
+            <p>{plan.data.explanation}</p>
+            {plan.data.warnings.map((warning) => (
+              <p key={warning}>{warning}</p>
+            ))}
+          </>
+        )}
+      </div>
     </form>
   )
 }
