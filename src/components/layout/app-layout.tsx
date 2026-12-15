@@ -5,7 +5,7 @@ import { Sidebar } from '@/components/layout/sidebar'
 
 export function AppLayout() {
   return (
-    <div className="bg-background text-foreground flex h-svh min-h-[480px] flex-col overflow-hidden">
+    <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden">
       <Header />
       <main id="main" className="relative flex min-h-0 flex-1">
         <aside
