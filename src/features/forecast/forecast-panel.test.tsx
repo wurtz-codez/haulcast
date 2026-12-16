@@ -208,6 +208,16 @@ test('live trips can display wind and precipitation without a corridor API reque
   expect(get).not.toHaveBeenCalled()
 })
 
+test('defaults to the corridor risk heatmap whenever the trip has a grid', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (_, config) =>
+    response('first', (config?.params as { start: number }).start),
+  )
+  setup({ ...result, routing_provider: 'tomtom', heatmap_available: true })
+  expect(screen.getByLabelText('Overlay layer')).toHaveValue('risk')
+  expect(await screen.findByTestId('fill')).toHaveTextContent('low,unknown')
+  expect(screen.queryByTestId('live-tiles')).toBeNull()
+})
+
 test('weather tile URLs respect the current hour and provider date limit', () => {
   const now = new Date('2026-12-31T12:30:00Z')
   expect(

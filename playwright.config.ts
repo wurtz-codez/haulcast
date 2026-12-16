@@ -37,10 +37,11 @@ export default defineConfig({
     {
       command: preview
         ? 'npm run build && npm run preview -- --host 127.0.0.1 --port 5187 --strictPort'
-        : 'npm run dev -- --host 127.0.0.1 --port 5187 --strictPort --bypass-lock',
+        : `npm run ${django ? 'dev:api' : 'dev'} -- --host 127.0.0.1 --port 5187 --strictPort --bypass-lock`,
       env: {
-        VITE_USE_MOCKS: String(!django),
-        VITE_API_BASE_URL: django ? api + '/api/v1' : '/api/v1',
+        ...(django
+          ? { VITE_USE_MOCKS: 'false', VITE_API_BASE_URL: api + '/api/v1' }
+          : {}),
         VITE_MOCK_SCENARIO: '',
       },
       url: 'http://127.0.0.1:5187',

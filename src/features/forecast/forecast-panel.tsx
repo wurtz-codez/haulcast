@@ -33,7 +33,7 @@ export function ForecastPanel({
   } = useForecast()
   const live = trip.result.routing_provider === 'tomtom'
   const [overlay, setOverlay] = useState<LiveWeather | 'risk'>(
-    live ? 'precip' : 'risk',
+    trip.result.heatmap_available ? 'risk' : 'precip',
   )
   const [failedTile, setFailedTile] = useState<string>()
   const { grid, frame, error, loading, retry } = useForecastFrames(

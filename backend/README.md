@@ -14,7 +14,7 @@ uv run python manage.py migrate
 uv run python manage.py runserver 127.0.0.1:8000
 ```
 
-Development can start without copying the example. The default Vite proxy forwards API requests here. Existing local Vite overrides still take precedence. Use `VITE_USE_MOCKS=false` for Django.
+Development can start without copying the example. Run `VITE_USE_MOCKS=false VITE_API_BASE_URL=/api/v1 npm run dev:api` from the repository root to use the Vite proxy. The default `npm run dev` starts the frontend demo with browser fixtures.
 
 For ASGI locally, use `DJANGO_SETTINGS_MODULE=config.settings.development uv run uvicorn config.asgi:application --host 127.0.0.1 --port 8000` from `backend/`. Both ASGI and WSGI default to production settings without an explicit settings module.
 
