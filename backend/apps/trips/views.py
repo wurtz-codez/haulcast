@@ -1,8 +1,11 @@
 from drf_spectacular.utils import OpenApiExample, extend_schema
+from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.cache import load_snapshot
 from common.serializers import ERROR_RESPONSES
+from services import tomtom
 from services.planner import plan_trip
 
 from .serializers import TripRequestSerializer, TripResponseSerializer
@@ -33,3 +36,17 @@ class TripPlanView(APIView):
         trip = TripRequestSerializer(data=request.data)
         trip.is_valid(raise_exception=True)
         return Response(plan_trip(trip.validated_data), headers={"Cache-Control": "no-store"})
+
+
+class RoutingCreditSerializer(serializers.Serializer):
+    caption = serializers.CharField()
+
+
+class RoutingCreditView(APIView):
+    @extend_schema(responses={200: RoutingCreditSerializer, **ERROR_RESPONSES})
+    def get(self, request, trip_id):
+        snapshot = load_snapshot(str(trip_id))
+        return Response(
+            {"caption": "" if "trip" in snapshot else tomtom.copyright_caption(trip_id)},
+            headers={"Cache-Control": "no-store"},
+        )

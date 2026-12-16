@@ -8,7 +8,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
       className="flex min-h-0 flex-col gap-6"
     >
       <div>
-        <p className="text-primary mb-2 text-[11px] font-semibold tracking-[0.14em] uppercase">
+        <p className="mb-2 text-[11px] font-semibold tracking-[0.14em] text-teal-800 uppercase">
           Plan with confidence
         </p>
         <h1

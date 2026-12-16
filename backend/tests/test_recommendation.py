@@ -61,3 +61,18 @@ def test_exclusions():
     for group in ([], [a], [b], [a, b]):
         assert recommend(group)["recommended_route_id"] is None
     assert recommend([a, b, route("C")])["recommended_route_id"] == "C"
+
+
+@pytest.mark.parametrize("level,score", [("no-travel", 5), ("high", 3)])
+def test_uniform_fractional_mileage(level, score):
+    for last in (1.22, 3.85, 19.1):
+        assert route("A", " ".join([level] * 4), last)["summary"]["average_risk"] == score
+
+
+def test_unrounded_order_and_runner_up():
+    a = route("A", last=12.9999)
+    b = route("B", last=13)
+    a["duration_seconds"] = 600
+    result = recommend([b, a, route("C", "low severe low low")])
+    assert (result["recommended_route_id"], result["runner_up_route_id"]) == ("A", "B")
+    assert "High-risk miles" in result["explanation"]

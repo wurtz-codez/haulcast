@@ -1,14 +1,18 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { TripResponse } from '../src/services/api/contracts.ts'
 
-async function localMap(page: Page) {
+async function localMap(page: Page, failOnce = false) {
   // Only replace the external style, keeping real WebGL.
-  await page.addInitScript(() => {
+  await page.addInitScript((fail: boolean) => {
     const fetchOriginal = window.fetch
     window.fetch = (input, init) => {
       const url = input instanceof Request ? input.url : String(input)
       if (!url.startsWith('https://tiles.openfreemap.org/styles/'))
         return fetchOriginal(input, init)
+      if (fail) {
+        fail = false
+        return Promise.reject(new TypeError('Offline'))
+      }
       return Promise.resolve(
         Response.json({
           version: 8,
@@ -29,7 +33,7 @@ async function localMap(page: Page) {
         }),
       )
     }
-  })
+  }, failOnce)
 }
 async function submit(page: Page): Promise<TripResponse> {
   const response = page.waitForResponse((r) => r.url().endsWith('/trips/plan/'))
@@ -197,3 +201,29 @@ for (const [width, height] of sizes) {
     })
   })
 }
+
+test('recovers the map without losing keyboard selections', async ({
+  page,
+}) => {
+  await localMap(page, true)
+  await page.goto('/')
+  const retry = page.getByRole('button', { name: 'Retry map' })
+  await expect(retry).toBeVisible()
+  const origin = page.getByLabel('Starting point')
+  await origin.pressSequentially('Chi')
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await origin.press('ArrowDown')
+  await origin.press('Enter')
+  await expect(origin).toHaveValue('Chicago, Illinois, US')
+  await retry.press('Enter')
+  await expect(
+    page.getByRole('img', { name: /Origin · Chicago/ }),
+  ).toBeVisible()
+  await expect(page.locator('canvas')).toBeVisible()
+  await expect(origin).toHaveValue('Chicago, Illinois, US')
+  await expect(
+    page
+      .getByRole('region', { name: 'Trip map' })
+      .getByRole('link', { name: /OpenStreetMap/ }),
+  ).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
+})

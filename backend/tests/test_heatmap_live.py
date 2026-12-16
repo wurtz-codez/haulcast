@@ -2,7 +2,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from unittest.mock import Mock
+from uuid import uuid4
 
+import pytest
 from django.core.cache import cache
 from django.test import Client
 
@@ -71,3 +73,36 @@ def test_public_grid(settings, monkeypatch):
         cache.delete(f"trip:{trip}")
         assert Client().get(path).status_code == 404
     assert provider.call_count == 2
+
+
+def test_failed_initialization_releases_lease(monkeypatch):
+    from services.corridor import CorridorUnavailable
+
+    trip = str(uuid4())
+    snapshot = dict(roads=[], departure=datetime.now(UTC), load=0, expires=time.time() + 60)
+    monkeypatch.setattr(
+        corridor_weather, "corridor_forecast", Mock(side_effect=CorridorUnavailable())
+    )
+    with pytest.raises(CorridorUnavailable):
+        planner.initialize_grid(trip, snapshot)
+    assert cache.get(f"grid:{trip}:lock") is None
+    assert cache.get(f"grid:{trip}") is None
+
+
+def test_expired_writer_cannot_publish_or_release_new_lease(monkeypatch):
+    from common.exceptions import ProviderUnavailable
+
+    trip = str(uuid4())
+    snapshot = dict(roads=[], departure=datetime.now(UTC), load=0, expires=time.time() + 60)
+    key = f"grid:{trip}"
+
+    def replaced(*args, **kwargs):
+        cache.set(key + ":lock", "new owner", 12)
+        return {}
+
+    monkeypatch.setattr(corridor_weather, "corridor_forecast", replaced)
+    monkeypatch.setattr(corridor_weather, "categorical", lambda *args: {"frames": []})
+    with pytest.raises(ProviderUnavailable):
+        planner.initialize_grid(trip, snapshot)
+    assert cache.get(key) is None
+    assert cache.get(key + ":lock") == "new owner"

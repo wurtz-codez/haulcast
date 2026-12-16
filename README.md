@@ -1,13 +1,13 @@
-# Spotter · Weather-aware truck routing
+# Haulcast · Weather-aware truck routing
 
 A driver planning a trip needs to know what conditions to expect **when the truck reaches each stretch of road**. This React and Django project compares three routes using forecast weather, departure time, load weight and travel duration.
 
-**Phase 13** connects the React app to Django for live TomTom alternatives, ETA-specific Open-Meteo weather, cargo risk and route recommendations. The recorded demo includes the interactive 49-hour overlay. Live grid delivery is disabled pending TomTom permissions. See the [risk engine](backend/docs/RISK_ENGINE.md) and [API contract](FRONTEND.md).
+[Phase 14 verification](backend/docs/FINAL_AUDIT.md) covers how the application connects the React app to Django for live TomTom alternatives, ETA-specific Open-Meteo weather, cargo risk and route recommendations. The recorded demo includes the interactive 49-hour overlay. Live grid delivery is disabled pending TomTom permissions. See the [risk engine](backend/docs/RISK_ENGINE.md) and [API contract](FRONTEND.md).
 
 ## Driver workflow
 
 1. Choose an origin and destination, confirm the departure date, time and time zone, enter cargo weight in pounds and select 10, 25 or 50 miles between weather samples.
-2. Select **Find safest route**. Compare the three routes on one map. Each summary shows distance, duration, arrival time and miles by risk level.
+2. Select **Plan route**. Compare available routes on one map. Each summary shows distance, duration, arrival time and miles by risk level.
 3. Select a route to highlight it. Open a checkpoint to inspect the arrival forecast, the risk level and the rule that triggered it.
 4. Scrub the corridor heatmap from departure to 48 hours later. The route colors stay tied to the truck’s arrival times.
 5. Change the load or departure and recalculate to compare scenarios.

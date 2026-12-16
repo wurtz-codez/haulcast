@@ -45,7 +45,9 @@ def test_health_docs_and_search(client):
     assert client.get("/api/docs/").status_code == 200
     assert client.get("/api/schema/").status_code == 200
     assert client.get(SEARCH, {"q": "  CHICAGO "}).json() == fixture_data()["locations"][:1]
-    assert client.get(SEARCH, {"q": "unlisted city"}).json() == []
+    empty = client.get(SEARCH, {"q": "unlisted city"})
+    assert empty.json() == []
+    assert empty["Cache-Control"] == "no-store"
 
 
 @pytest.mark.parametrize("query", ["", "a", "x" * 101])
@@ -225,7 +227,14 @@ def test_production_refuses_fixture_mode(monkeypatch):
         with pytest.raises(ImproperlyConfigured, match="Fixture mode"):
             importlib.import_module("config.settings.production")
         monkeypatch.delenv(name)
+    monkeypatch.setenv("HAULCAST_ROUTING_PROVIDER", "tomtom")
+    monkeypatch.setenv("REDIS_URL", "")
+    with pytest.raises(ImproperlyConfigured, match="shared Redis"):
+        importlib.import_module("config.settings.production")
+    monkeypatch.delenv("HAULCAST_ROUTING_PROVIDER")
     prod = importlib.import_module("config.settings.production")
+    assert prod.SECURE_SSL_REDIRECT and prod.SECURE_HSTS_SECONDS > 0
+    assert prod.CSRF_COOKIE_SECURE and prod.SESSION_COOKIE_SECURE
     assert prod.DEBUG is False
     assert prod.HAULCAST_USE_FIXTURES is False
     assert prod.CORS_ALLOW_ALL_ORIGINS is False
@@ -248,3 +257,21 @@ def test_cache_connection_error_is_503(client, monkeypatch, operation):
     result = forecast(client, uuid4()) if operation == "get" else post(client)
     assert result.status_code == 503
     assert result.json() == {"detail": "Trip storage is temporarily unavailable."}
+
+
+def test_log_redacts_search_and_provider_queries():
+    import logging
+
+    from common.logging import JsonFormatter
+
+    record = logging.LogRecord(
+        "django.server",
+        logging.INFO,
+        "",
+        0,
+        "GET %s HTTP/1.1 200",
+        ("/locations/search/?q=address&key=secret",),
+        None,
+    )
+    message = JsonFormatter().format(record)
+    assert "address" not in message and "secret" not in message and "200" in message

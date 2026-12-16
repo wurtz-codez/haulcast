@@ -214,9 +214,44 @@ def test_bad_encoding(encoded):
 
 
 def test_routing_deadline_returns_actionable_error(client, monkeypatch):
-    monkeypatch.setattr(
-        tomtom.pool, "submit", Mock(return_value=Mock(result=Mock(side_effect=TimeoutError)))
-    )
+    task = Mock()
+    task.result.side_effect = TimeoutError
+    task.cancel.return_value = task.done.return_value = False
+    monkeypatch.setattr(tomtom.pool, "submit", Mock(return_value=task))
     response = plan(client)
     assert response.status_code == 503
     assert "routing timed out" in response.json()["detail"]
+    assert plan(client).status_code == 429
+    tomtom.pool.submit.assert_called_once()
+
+
+def test_copyright_api(client, api):
+    trip = plan(client).json()
+    assert trip["routing_provider"] == "tomtom"
+    path = f"/api/v1/trips/{trip['trip_id']}/attribution/"
+    api.return_value = httpx.Response(
+        200,
+        json={"copyrightsCaption": "©TomTom", "secret": "test-secret"},
+        request=httpx.Request("GET", "https://example.org"),
+    )
+    response = client.get(path)
+    assert response.json() == {"caption": "©TomTom"}
+    assert response["Cache-Control"] == "no-store"
+    assert api.call_args.args[0].endswith("/map/2/copyrights/caption.json")
+    assert client.get(path).status_code == 429
+    cache.delete(f"trip:{trip['trip_id']}")
+    assert client.get(path).status_code == 404
+
+
+def test_credit_unavailable(client, api):
+    trip = plan(client).json()
+    api.side_effect = httpx.ReadTimeout("test-secret")
+    response = client.get(f"/api/v1/trips/{trip['trip_id']}/attribution/")
+    assert response.status_code == 503 and b"test-secret" not in response.content
+
+
+def test_invalid_distance_is_not_a_successful_empty_trip(client, api):
+    raw = route()
+    raw["legs"][0]["points"][1]["latitude"] = 20
+    api.return_value = httpx.Response(200, json={"routes": [raw]})
+    assert plan(client).status_code == 503

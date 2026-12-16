@@ -107,6 +107,7 @@ class RouteSerializer(serializers.Serializer):
 
 class TripResponseSerializer(serializers.Serializer):
     trip_id = serializers.UUIDField()
+    routing_provider = serializers.ChoiceField(choices=["tomtom"], required=False)
     routes = RouteSerializer(many=True)
     runner_up_route_id = serializers.CharField(required=False)
     recommended_route_id = serializers.CharField(allow_null=True)

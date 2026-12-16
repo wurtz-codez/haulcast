@@ -30,7 +30,13 @@ def summarize(route: dict) -> dict:
     if unknown or any(p["weather"] is None for p in points):
         reasons.append("Incomplete forecast coverage.")
     else:
-        average = fsum(v * SCORE[k] for k, v in miles.items()) / total
+        # A uniform route has an exact score even when its mileage is fractional.
+        levels = [k for k, v in miles.items() if v]
+        average = (
+            SCORE[levels[0]]
+            if len(levels) == 1
+            else fsum(miles[k] * SCORE[k] for k in levels) / total
+        )
     return dict(
         miles_by_level=miles,
         unknown_miles=unknown,

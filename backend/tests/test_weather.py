@@ -323,3 +323,47 @@ def test_quota_preserves_all_checkpoints(provider, monkeypatch, settings):
     assert [p["risk"] for p in points] == ["moderate", "unknown", "unknown"]
     assert points[1]["distance_miles"] == 10
     assert "Weather quota reached." in result["warnings"] and result["recommended_route_id"] is None
+
+
+def test_grid_reuses_series_across_loads(provider, settings, monkeypatch):
+    from services import corridor_weather
+
+    settings.HEATMAP_MAX_CELLS = 16
+    monkeypatch.setattr(corridor_weather, "heatmap_headroom", lambda: 200)
+
+    async def respond(url, params):
+        rows = []
+        for lat, lng in zip(
+            params["latitude"].split(","), params["longitude"].split(","), strict=True
+        ):
+            item = row(Coordinate(float(lat), float(lng)))
+            item["hourly"]["wind_speed_10m"] = [45] * 52
+            rows.append(item)
+        return httpx.Response(200, json=rows)
+
+    provider[0].side_effect = respond
+    roads = [[(-88, 40), (-87, 41)]]
+    for weight, level in [
+        (0, "severe"),
+        (30000, "severe"),
+        (30001, "no-travel"),
+        (40000, "no-travel"),
+        (40001, "no-travel"),
+    ]:
+        dataset = corridor_weather.corridor_forecast(roads, START)
+        result = corridor_weather.categorical(dataset, weight, str(weight))
+        assert len(result["frames"]) == 49 and result["cells"]
+        assert all(set(frame["risks"]) == {level} for frame in result["frames"])
+    provider[0].assert_awaited_once()
+
+
+def test_absent_column_preserves_known_hazard():
+    from services.risk import classify
+
+    data = row()
+    del data["hourly"]["snowfall"], data["hourly_units"]["snowfall"]
+    data["hourly"]["wind_speed_10m"][:2] = [55, 12]
+    series = openmeteo.parse(data, [A])[A]
+    assert series.lookup(START) is None
+    assert classify(series.lookup(START, partial=True), 0).level == "no-travel"
+    assert classify(list(series.samples.values())[1], 0).level == "unknown"

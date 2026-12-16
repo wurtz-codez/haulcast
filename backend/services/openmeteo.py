@@ -38,8 +38,13 @@ def parse_row(row, point, retrieved):
         or not times
     ):
         raise ValueError
-    factors = [table[units[key]] for key, table in zip(FIELDS, UNITS, strict=True)]
-    columns = [hourly[k] for k in FIELDS]
+    if not isinstance(hourly, dict) or not any(k in hourly for k in FIELDS):
+        raise ValueError
+    # An omitted variable must not erase a known hazard in another column.
+    factors = [
+        table[units[key]] if key in hourly else 1 for key, table in zip(FIELDS, UNITS, strict=True)
+    ]
+    columns = [hourly[k] if k in hourly else [None] * len(times) for k in FIELDS]
     if not all(isinstance(col, list) and len(col) == len(times) for col in columns):
         raise ValueError
     samples = {}

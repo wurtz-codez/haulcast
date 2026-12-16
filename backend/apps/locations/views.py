@@ -16,4 +16,6 @@ class LocationSearchView(APIView):
     def get(self, request):
         query = LocationSearchSerializer(data=request.query_params.dict())
         query.is_valid(raise_exception=True)
-        return Response(search_locations(query.validated_data["q"]))
+        return Response(
+            search_locations(query.validated_data["q"]), headers={"Cache-Control": "no-store"}
+        )

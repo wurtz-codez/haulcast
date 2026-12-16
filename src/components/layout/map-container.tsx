@@ -58,6 +58,15 @@ export const MapContainer = memo(function MapContainer({
       ) : (
         <Map
           ref={map}
+          attributionControl={{
+            compact: true,
+            customAttribution: [
+              '<a href="https://openfreemap.org/">OpenFreeMap</a>',
+              '<a href="https://openmaptiles.org/">OpenMapTiles</a>',
+              '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
+              '<a href="https://www.geoapify.com/">Geoapify</a>',
+            ],
+          }}
           workerUrl={workerUrl}
           initialViewState={{ longitude: 78.96, latitude: 22.6, zoom: 4 }}
           mapStyle={

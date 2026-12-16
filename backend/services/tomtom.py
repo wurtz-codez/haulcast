@@ -276,6 +276,7 @@ def calculate(request):
     try:
         if not cache.add(key, 1, 10):
             raise Throttled(wait=1)
+        release = True
         try:
             slot = next(
                 (s for i in range(3) if cache.add(s := PREFIX + f"active:{i}", 1, 10)), None
@@ -283,13 +284,19 @@ def calculate(request):
             if not slot:
                 raise Throttled(wait=1)
             try:
-                data = pool.submit(fetch, path, departure, deadline).result(
-                    timeout=max(0, deadline - time.monotonic())
-                )
+                task = pool.submit(fetch, path, departure, deadline)
+                try:
+                    data = task.result(timeout=max(0, deadline - time.monotonic()))
+                except TimeoutError:
+                    # A running HTTP call outlives the caller. Keep its bounded leases.
+                    release = task.cancel() or task.done()
+                    raise
             finally:
-                cache.delete(slot)
+                if release:
+                    cache.delete(slot)
         finally:
-            cache.delete(key)
+            if release:
+                cache.delete(key)
     except TimeoutError:
         raise ProviderUnavailable("Truck routing timed out. Please retry your trip.") from None
     except (RedisError, OSError):
@@ -304,3 +311,32 @@ def calculate(request):
         [len(r.progress) for r in routes],
     )
     return routes, warnings
+
+
+def copyright_caption(trip_id):
+    """Request a caption without forwarding a client-supplied URL or storing Results."""
+    if settings.HAULCAST_ROUTING_PROVIDER != "tomtom" or not settings.TOMTOM_API_KEY:
+        raise ProviderUnavailable()
+    try:
+        if not cache.add(f"{PREFIX}credit:{trip_id}", 1, 10):
+            raise Throttled(wait=10)
+        response = client.get(
+            "https://api.tomtom.com/map/2/copyrights/caption.json",
+            params={"key": settings.TOMTOM_API_KEY},
+            timeout=3,
+        )
+        if response.status_code == 429:
+            raise Throttled(wait=retry_seconds(response.headers.get("retry-after")))
+        response.raise_for_status()
+        data = response.json()
+        caption = data.get("copyrightsCaption") if isinstance(data, dict) else None
+        if (
+            isinstance(caption, str)
+            and "tomtom" in caption.lower()
+            and len(caption) <= 200
+            and settings.TOMTOM_API_KEY not in caption
+        ):
+            return caption
+    except (httpx.HTTPError, ValueError, RedisError, OSError):
+        pass
+    raise ProviderUnavailable("Routing attribution unavailable.")

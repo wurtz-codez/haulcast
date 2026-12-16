@@ -92,3 +92,7 @@ Return a non-2xx status with a human-readable `detail` string and optional `fiel
 ```
 
 Use 400 for invalid fields or ranges, 404 for unknown or expired trip snapshots, 429 for rate limits and 503 for temporary provider outages. Clients time out after 10 seconds. Replan expired snapshots. A valid search or trip with no results uses HTTP 200 and an empty array. Keep errors free of secrets and provider internals.
+
+## Routing credits
+
+A live trip may include `routing_provider: "tomtom"`. For that trip request `GET /trips/{trip_id}/attribution/` and render the returned `caption` string as plain text. The server keeps the API key private. Expired IDs return 404, throttling returns 429 and unavailable credits return 503. Keep the fallback credit and retry available.

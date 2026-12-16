@@ -136,7 +136,7 @@ export function TripForm({
       </div>
       {(!import.meta.env.DEV || import.meta.env.VITE_USE_MOCKS !== 'true') && (
         <p className="text-muted-foreground text-xs">
-          Live search powered by{' '}
+          Location data powered by{' '}
           <a className="underline" href="https://www.geoapify.com/">
             Geoapify
           </a>{' '}

@@ -6,7 +6,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from apps.locations.views import LocationSearchView
-from apps.trips.views import TripPlanView
+from apps.trips.views import RoutingCreditView, TripPlanView
 from apps.weather.views import CorridorForecastView
 
 handler400 = "common.exceptions.bad_request"
@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/v1/locations/search/", LocationSearchView.as_view(), name="location-search"),
     path("api/v1/trips/plan/", TripPlanView.as_view(), name="trip-plan"),
     path("api/v1/trips/<str:trip_id>/heatmap/", CorridorForecastView.as_view(), name="heatmap"),
+    path("api/v1/trips/<uuid:trip_id>/attribution/", RoutingCreditView.as_view()),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
 ]

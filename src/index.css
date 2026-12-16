@@ -82,3 +82,13 @@ body {
     animation: none !important;
   }
 }
+
+/* Leave room for the imperial scale and keep credits below the forecast panel. */
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  max-width: calc(100% - 108px);
+}
+.maplibregl-map .maplibregl-ctrl-attrib-inner {
+  line-height: 14px;
+  max-height: 42px;
+  overflow-y: auto;
+}

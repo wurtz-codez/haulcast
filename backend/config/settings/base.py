@@ -113,6 +113,7 @@ LOGGING = {
     "loggers": {
         "httpx": {"handlers": [], "propagate": False, "level": "CRITICAL"},
         "httpcore": {"handlers": [], "propagate": False, "level": "CRITICAL"},
+        "django.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "common": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },

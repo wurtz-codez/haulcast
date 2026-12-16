@@ -32,9 +32,12 @@ def plan_trip(request):
                 sampled.append(sample_route(route, request["interval_miles"], warnings))
             except ValueError:
                 warnings.append(f"{route.name} omitted due to inconsistent route metadata.")
+        if routes and not sampled:
+            raise ProviderUnavailable("Truck route geometry was inconsistent. Please retry.")
         result = dict(
             trip_id=trip_id,
             routes=sampled,
+            routing_provider="tomtom",
             warnings=warnings
             + ["Routing © TomTom. Vehicle dimensions and gross weight were not supplied."],
             forecast_updated_at=None,
@@ -125,9 +128,12 @@ def initialize_grid(trip_id: str, snapshot: dict) -> dict:
     forecast = cache.get(key)
     if forecast is None and "roads" not in snapshot:
         raise NotFound("Forecast expired. Plan the trip again.")
-    if forecast is None and cache.add(key + ":lock", 1, timeout=12):
-        forecast = cache.get(key)
-        if forecast is None:
+    lease = uuid4().hex
+    if forecast is None and cache.add(key + ":lock", lease, timeout=12):
+        try:
+            forecast = cache.get(key)
+            if forecast is not None:
+                return forecast
             dataset = corridor_weather.corridor_forecast(
                 snapshot["roads"], snapshot["departure"], deadline=deadline
             )
@@ -135,7 +141,11 @@ def initialize_grid(trip_id: str, snapshot: dict) -> dict:
             ttl = snapshot["expires"] - time.time()
             if ttl <= 0:
                 raise NotFound("Trip unavailable or expired. Plan it again.")
-            if time.monotonic() >= deadline or not cache.add(key, forecast, timeout=ttl):
+            if (
+                time.monotonic() >= deadline
+                or cache.get(key + ":lock") != lease
+                or not cache.add(key, forecast, timeout=ttl)
+            ):
                 raise ProviderUnavailable("Forecast initialization failed.")
             # Drop the roads once frozen. A lost grid must never start a new revision.
             cache.set(
@@ -143,7 +153,13 @@ def initialize_grid(trip_id: str, snapshot: dict) -> dict:
                 {"expires": snapshot["expires"], "forecast": snapshot["forecast"]},
                 timeout=max(0, snapshot["expires"] - time.time()),
             )
+        finally:
+            if cache.get(key + ":lock") == lease:
+                cache.delete(key + ":lock")
     while forecast is None and time.monotonic() < deadline:
+        if not cache.get(key + ":lock"):
+            forecast = cache.get(key)
+            break
         time.sleep(0.05)
         forecast = cache.get(key)
     if forecast is None:

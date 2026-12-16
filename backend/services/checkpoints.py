@@ -13,7 +13,7 @@ def profile(route: Route, warnings: list[str]):
     last = len(xy) - 1
     if last < 1 or route.meters <= 0 or route.seconds <= 0:
         raise ValueError("Invalid route totals")
-    length = list(accumulate((GEOD.inv(*a, *b)[2] for a, b in pairwise(xy)), initial=0.0))
+    length = list(accumulate(GEOD.line_lengths(*zip(*xy, strict=True)), initial=0.0))
     if abs(length[-1] - route.meters) > max(30, route.meters * 0.25):
         raise ValueError("Road length disagrees with summary")
     distances = {0: 0, last: route.meters}

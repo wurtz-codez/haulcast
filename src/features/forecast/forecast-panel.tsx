@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { ChevronLeft, ChevronRight, CloudSun, Pause, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { RiskLegend } from '@/components/risk/risk-legend'
@@ -8,7 +8,13 @@ import { useForecastFrames } from '@/services/api/trips'
 import { useForecast } from '@/stores/forecast'
 import { HeatmapLayer } from './heatmap-layer'
 
-export function ForecastPanel({ trip }: { trip: PlannedTrip }) {
+export function ForecastPanel({
+  trip,
+  children,
+}: {
+  trip: PlannedTrip
+  children?: ReactNode
+}) {
   const {
     selectedForecastHour: hour,
     heatmapVisible: visible,
@@ -67,7 +73,7 @@ export function ForecastPanel({ trip }: { trip: PlannedTrip }) {
       )}
       <section
         aria-label="Corridor forecast"
-        className="bg-surface/95 text-foreground border-border @container absolute bottom-10 left-1/2 z-10 max-h-[calc(100%-9rem)] w-[min(32rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border px-3 py-2 font-sans text-xs shadow-lg backdrop-blur-sm"
+        className="bg-surface/95 text-foreground border-border @container absolute bottom-16 left-1/2 z-10 max-h-[calc(100%-9rem)] w-[min(32rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border px-3 py-2 font-sans text-xs shadow-lg backdrop-blur-sm"
       >
         <div className="flex items-center justify-between gap-1">
           <Button
@@ -191,6 +197,7 @@ export function ForecastPanel({ trip }: { trip: PlannedTrip }) {
           Routes at truck arrival · Overlay at selected hour
         </p>
         <RiskLegend headingId="map-risk-title" compact />
+        {children}
       </section>
     </>
   )

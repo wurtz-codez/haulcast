@@ -55,13 +55,16 @@ export function RouteLayer({ trip }: { trip: PlannedTrip }) {
     map.fitBounds([west, south, east, north], {
       padding: {
         top: Math.min(126, clientHeight * 0.22),
-        bottom: Math.min(narrow ? 278 : 256, clientHeight * 0.45),
+        bottom: Math.min(
+          (narrow ? 302 : 280) + (trip.result.routing_provider ? 20 : 0),
+          clientHeight * 0.5,
+        ),
         left: 45,
         right: 70,
       },
       duration: 0,
     })
-  }, [map, data])
+  }, [map, data, trip.result.routing_provider])
 
   useEffect(() => {
     if (!map) return

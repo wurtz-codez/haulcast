@@ -204,3 +204,11 @@ uv run python corridor_probe.py --live
 ```
 
 The first command uses synthetic roads. The second uses live Chicago–Milwaukee routing and a grid capped at 16 cells with shared Redis quota. It runs separately from trip planning. Configure all three live providers and Redis as above. Use an isolated Redis instance for `uv run python -m tests.redis_corridor_check`, which checks multiple processes sharing one synthetic weather request. See the [integration report](docs/INTEGRATION_REPORT.md) for measurements, lifecycle and provider terms.
+
+## Phase 14 release checks
+
+Read the [licensing review](docs/LICENSING_AUDIT.md), [engineering evidence](docs/FINAL_AUDIT.md) and [assignment matrix](docs/ASSESSMENT_COMPLIANCE.md). Private testing used TomTom and a closed live heatmap gate. A trip with `routing_provider=tomtom` uses the new server-side `GET /api/v1/trips/{trip_id}/attribution/` endpoint. The same server key must have Copyright API access. Confirm the applicable agreement before showing results publicly. Leave `LIVE_HEATMAP_ENABLED=false`.
+
+For production checks use a unique random secret, explicit hostnames and HTTPS origins, `HAULCAST_USE_FIXTURES=false` and a private shared Redis for live providers. Production forces HTTPS, secure cookies, frame denial and a one-hour HSTS policy. Enable `DJANGO_TRUST_HTTPS_PROXY=true` only if a trusted ingress overwrites X-Forwarded-Proto and clients cannot reach Django directly. Never log full search queries, provider URLs or trip request bodies at the proxy. Reassess domain-wide HSTS and preload after choosing the host.
+
+Run `DJANGO_SETTINGS_MODULE=config.settings.production uv run python manage.py check --deploy` with representative variables. From the repository root run `npm run test:e2e` and `E2E_DJANGO=true npm run test:e2e` for independent MSW and Django fixtures. No production provider keys are needed for these suites.

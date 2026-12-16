@@ -155,13 +155,19 @@ try {
     await page.getByRole('button', { name: 'Edit Trip' }).click()
     await page.getByLabel('Cargo weight (lb)').fill('41000')
     await page.getByLabel('Departure date and time').fill(day + 'T09:00')
-    await page.getByText('10 mi', { exact: true }).click()
+    await page
+      .getByRole('group', { name: 'Weather sample spacing' })
+      .getByText('10 mi', { exact: true })
+      .click()
     const next = await (await plan()).json()
     expect(next.routes[0].checkpoints[0].eta_utc).not.toEqual(
       trip.routes[0].checkpoints[0].eta_utc,
     )
     await page.getByRole('button', { name: 'Edit Trip' }).click()
-    await page.getByText('50 mi', { exact: true }).click()
+    await page
+      .getByRole('group', { name: 'Weather sample spacing' })
+      .getByText('50 mi', { exact: true })
+      .click()
     const last = await (await plan()).json()
     for (const [data, step] of [
       [next, 10],

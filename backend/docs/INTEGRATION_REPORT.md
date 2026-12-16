@@ -86,3 +86,7 @@ Run `E2E_DJANGO=true npm run test:e2e` at the repository root after installing b
 The Vite proxy returned a healthy response from the existing server on port 8000. A separate Django instance on 8108 handled the live browser checks with LIVE_HEATMAP_ENABLED=false. Chicago–Milwaukee returned three routes in 3,048 ms initially and 1,944 ms on repeat. The 10- and 50-mile replans took 3,167 and 2,892 ms. Checkpoint counts in provider order were 11/10/15, 5/5/7 and 3/3/4 for 10, 25 and 50 miles. The 25-mile winner was A by 578 seconds. The live map used a local style and no public live grid was requested.
 
 A second Chicago–Dallas probe through the Django HTTP endpoint with a next-day departure succeeded in 5.182 seconds at 50-mile spacing. It returned 21/21/23 checkpoints, zero Unknown miles and a recommendation for A by 1,094 seconds. The two Dallas probes used different departure times and processes. This confirms a successful long trip, with variable upstream latency still a release risk.
+
+## Phase 14 · 16 December 2026
+
+See the [stage timings and checks](FINAL_AUDIT.md) for fresh short and long trips, weather cache reuse across cargo changes, concurrent synthetic grids and browser checks. [Licensing approval](LICENSING_AUDIT.md) is outstanding. A working Copyright API caption does not authorize display, transformation or server retention.

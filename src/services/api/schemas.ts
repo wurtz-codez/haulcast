@@ -111,6 +111,7 @@ const route = z.object({
 })
 export const tripResponseSchema = z.object({
   trip_id: z.string().min(1),
+  routing_provider: z.literal('tomtom').optional(),
   routes: z.array(route),
   runner_up_route_id: z.string().optional(),
   recommended_route_id: z.string().nullable().default(null),

@@ -70,6 +70,7 @@ export interface Route {
 
 export interface TripResponse {
   trip_id: string
+  routing_provider?: 'tomtom'
   routes: Route[]
   runner_up_route_id?: string
   recommended_route_id: string | null
