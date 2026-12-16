@@ -2,7 +2,7 @@
 
 A driver planning a trip needs to know what conditions to expect **when the truck reaches each stretch of road**. This React and Django project compares three routes using forecast weather, departure time, load weight and travel duration.
 
-[Phase 14 verification](backend/docs/FINAL_AUDIT.md) covers how the application connects the React app to Django for live TomTom alternatives, ETA-specific Open-Meteo weather, cargo risk and route recommendations. The recorded demo includes the interactive 49-hour overlay. Live grid delivery is disabled pending TomTom permissions. See the [risk engine](backend/docs/RISK_ENGINE.md) and [API contract](FRONTEND.md).
+[Phase 14 verification](backend/docs/FINAL_AUDIT.md) covers how the application connects the React app to Django for live TomTom alternatives, ETA-specific Open-Meteo weather, cargo risk and route recommendations. The fixture demo includes the interactive 49-hour overlay. Live grid delivery is disabled pending TomTom permissions. See the [risk engine](backend/docs/RISK_ENGINE.md) and [API contract](FRONTEND.md).
 
 ## Driver workflow
 
@@ -75,12 +75,11 @@ The demo centerlines were captured from OSRM using OpenStreetMap road data and s
 
 Use `VITE_API_BASE_URL` to override the default path for a separate Django host. Production requires an API host or a same-origin reverse proxy. Run `npm run lint`, `npm run typecheck`, `npm run test:run`, `npm run format:check` and `npm run build` to verify changes.
 
-The Vite app lives at the repository root. See [backend/README.md](./backend/README.md) for Django setup and fixture API verification.
+The Vite app lives at the repository root. See the [backend setup](backend/README.md) for Django and fixture API verification.
 
-- Prepare Node.js and npm for the client, Python and a virtual environment for Django, and Redis for shared caching.
-- Document selected providers, locked dependency versions and environment variables in the repository. Keep private keys in backend environment variables. Provide a sanitized `.env.example`.
-- Before release, verify installation, migrations, startup, tests and production build from a fresh clone. Add the exact commands here with the demo and video links.
-- Test risk thresholds, time zones, partial segments, route ranking and missing forecasts with fixed fixtures. Verify map interactions and slider responsiveness in a browser.
+## Deployment and assessment
+
+Use the [deployment runbook](DEPLOYMENT.md) for the static build, Django service and Redis configuration. The [walkthrough outline](WALKTHROUGH.md) covers the trip, checkpoint and 49-hour fixture forecast demo. Hosted release and recording links are pending.
 
 ## Scope and limitations
 

@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const django = process.env.E2E_DJANGO === 'true'
+const preview = process.env.E2E_PREVIEW === 'true'
+const django = preview || process.env.E2E_DJANGO === 'true'
 const api = 'http://127.0.0.1:8197'
 export default defineConfig({
   fullyParallel: true,
@@ -34,8 +35,9 @@ export default defineConfig({
         ]
       : []),
     {
-      command:
-        'npm run dev -- --host 127.0.0.1 --port 5187 --strictPort --bypass-lock',
+      command: preview
+        ? 'npm run build && npm run preview -- --host 127.0.0.1 --port 5187 --strictPort'
+        : 'npm run dev -- --host 127.0.0.1 --port 5187 --strictPort --bypass-lock',
       env: {
         VITE_USE_MOCKS: String(!django),
         VITE_API_BASE_URL: django ? api + '/api/v1' : '/api/v1',

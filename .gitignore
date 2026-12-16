@@ -28,6 +28,9 @@ dist-ssr
 # Optional MD files
 IMPLEMENTATION.md
 ROADMAP.md
+DEPLOYMENT.md
+WALKTHROUGH.md
+VALHALLA_FEASIBILITY.md
 
 # Playwright artifacts
 /test-results/
@@ -44,3 +47,8 @@ htmlcov/
 *.sqlite3-*
 
 !backend/.env.example
+
+# Local Valhalla graphs, input extracts and generated databases
+/infra/valhalla/data/
+*.osm.pbf
+*.gph

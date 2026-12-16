@@ -1,0 +1,23 @@
+name: haulcast-valhalla
+services:
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:${VALHALLA_TAG:-3.9.3}
+    ports:
+      - '127.0.0.1:8002:8002'
+    volumes:
+      - ${VALHALLA_DATA_DIR:-./data}:/custom_files
+    environment:
+      server_threads: '${VALHALLA_THREADS:-2}'
+      use_tiles_ignore_pbf: 'False'
+      build_time_zones: 'True'
+      build_admins: 'True'
+      build_tar: 'True'
+    cpus: '${VALHALLA_CPUS:-2}'
+    mem_limit: ${VALHALLA_MEMORY:-3g}
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8002/status']
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 2m

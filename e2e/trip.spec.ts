@@ -40,7 +40,7 @@ async function submit(page: Page): Promise<TripResponse> {
   await page.getByRole('button', { name: 'Plan route' }).click()
   const trip = await response
   expect(trip.ok()).toBe(true)
-  if (process.env.E2E_DJANGO === 'true') {
+  if (process.env.E2E_DJANGO === 'true' || process.env.E2E_PREVIEW === 'true') {
     expect(trip.fromServiceWorker()).toBe(false)
     expect(new URL(trip.url()).port).toBe('8197')
   }
