@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, CloudSun, Pause, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { RiskLegend } from '@/components/risk/risk-legend'
@@ -7,6 +7,12 @@ import axios from 'axios'
 import { useForecastFrames } from '@/services/api/trips'
 import { useForecast } from '@/stores/forecast'
 import { HeatmapLayer } from './heatmap-layer'
+import { LiveWeatherLayer } from './live-weather-layer'
+import {
+  type LiveWeather,
+  weatherLegends,
+  weatherTileUrl,
+} from './weather-tiles'
 
 export function ForecastPanel({
   trip,
@@ -25,14 +31,21 @@ export function ForecastPanel({
     toggleOverlay,
     setOpacity,
   } = useForecast()
+  const live = trip.result.routing_provider === 'tomtom'
+  const [overlay, setOverlay] = useState<LiveWeather | 'risk'>(
+    live ? 'precip' : 'risk',
+  )
+  const [failedTile, setFailedTile] = useState<string>()
   const { grid, frame, error, loading, retry } = useForecastFrames(
     trip.result.trip_id,
     hour,
-    visible,
+    visible && overlay === 'risk',
   )
   const timestamp = new Date(
     Date.parse(trip.request.departure_time) + hour * 3600000,
   )
+  const tileUrl =
+    overlay === 'risk' ? undefined : weatherTileUrl(overlay, timestamp)
   const label = timestamp.toLocaleString('en-US', {
     timeZone: trip.request.origin_timezone,
     month: 'short',
@@ -41,7 +54,7 @@ export function ForecastPanel({
     minute: '2-digit',
     timeZoneName: 'short',
   })
-  const status = error
+  const riskStatus = error
     ? axios.isAxiosError(error) && error.response?.status === 404
       ? 'Forecast expired. Edit and replan this trip.'
       : 'Forecast failed'
@@ -50,15 +63,32 @@ export function ForecastPanel({
       : !frame
         ? 'Forecast unavailable'
         : null
+  const status =
+    overlay === 'risk'
+      ? riskStatus
+      : !tileUrl
+        ? 'Live weather unavailable for this hour.'
+        : failedTile === tileUrl
+          ? 'Live weather tiles unavailable. Toggle the overlay to retry.'
+          : null
   useEffect(() => {
     if (!isPlaying) return
     if (status) {
-      if (!loading || error) togglePlayback()
+      if (overlay !== 'risk' || !loading || error) togglePlayback()
       return
     }
     const timer = setTimeout(() => setHour(hour + 1), 900)
     return () => clearTimeout(timer)
-  }, [isPlaying, hour, setHour, status, loading, error, togglePlayback])
+  }, [
+    isPlaying,
+    hour,
+    setHour,
+    status,
+    loading,
+    error,
+    togglePlayback,
+    overlay,
+  ])
   const Icon = isPlaying ? Pause : Play
   return (
     <>
@@ -67,12 +97,19 @@ export function ForecastPanel({
           cells={grid.cells}
           dx={grid.longitude_spacing}
           dy={grid.latitude_spacing}
-          risks={visible ? frame?.risks : undefined}
+          risks={visible && overlay === 'risk' ? frame?.risks : undefined}
           opacity={opacity}
         />
       )}
+      {visible && tileUrl && (
+        <LiveWeatherLayer
+          url={tileUrl}
+          opacity={opacity}
+          onUnavailable={setFailedTile}
+        />
+      )}
       <section
-        aria-label="Corridor forecast"
+        aria-label="Weather forecast"
         className="bg-surface/95 text-foreground border-border @container absolute bottom-16 left-1/2 z-10 max-h-[calc(100%-9rem)] w-[min(32rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border px-3 py-2 font-sans text-xs shadow-lg backdrop-blur-sm"
       >
         <div className="flex items-center justify-between gap-1">
@@ -81,10 +118,14 @@ export function ForecastPanel({
             variant="ghost"
             aria-label="Weather overlay"
             aria-pressed={visible}
-            onClick={toggleOverlay}
+            onClick={() => {
+              setFailedTile(undefined)
+              toggleOverlay()
+            }}
             className="aria-pressed:bg-primary/10 gap-1 px-2 aria-pressed:text-teal-800 motion-reduce:transition-none"
           >
-            <CloudSun size={16} aria-hidden /> Weather
+            <CloudSun size={16} aria-hidden />{' '}
+            {overlay === 'risk' ? 'Weather' : 'Live weather'}
           </Button>
           {visible && (
             <time
@@ -100,6 +141,32 @@ export function ForecastPanel({
         </div>
         {visible && (
           <>
+            {live && (
+              <label className="my-1 flex items-center justify-between gap-2">
+                Overlay layer
+                <select
+                  value={overlay}
+                  onChange={(event) => {
+                    const layer = event.target.value
+                    if (
+                      layer === 'precip' ||
+                      layer === 'wind' ||
+                      layer === 'risk'
+                    ) {
+                      setOverlay(layer)
+                      setFailedTile(undefined)
+                    }
+                  }}
+                  className="bg-surface border-border rounded-md border px-2 py-1.5 text-sm"
+                >
+                  <option value="precip">Precipitation</option>
+                  <option value="wind">Wind speed</option>
+                  {trip.result.heatmap_available && (
+                    <option value="risk">Corridor truck risk</option>
+                  )}
+                </select>
+              </label>
+            )}
             <div className="my-1 flex flex-wrap items-center justify-between gap-1">
               <div className="flex items-center">
                 <Button
@@ -181,7 +248,7 @@ export function ForecastPanel({
             {status && (
               <div role="status" className="text-center">
                 {status}{' '}
-                {error && (
+                {overlay === 'risk' && error && (
                   <button
                     className="text-primary underline"
                     onClick={() => void retry()}
@@ -194,8 +261,32 @@ export function ForecastPanel({
           </>
         )}
         <p className="text-muted-foreground mt-1 text-center text-[11px] leading-4">
-          Routes at truck arrival · Overlay at selected hour
+          Routes at truck arrival ·{' '}
+          {overlay === 'risk'
+            ? 'Overlay at selected hour'
+            : 'Map weather at selected hour'}
         </p>
+        {visible && overlay !== 'risk' && (
+          <div className="text-muted-foreground text-center text-[11px] leading-4">
+            {tileUrl && failedTile !== tileUrl && (
+              <img
+                src={weatherLegends[overlay]}
+                alt={
+                  overlay === 'precip'
+                    ? 'Precipitation scale in mm/h'
+                    : 'Wind speed scale in m/s'
+                }
+                width={250}
+                height={35}
+                className="mx-auto h-auto max-w-full"
+              />
+            )}
+            Map forecast by{' '}
+            <a href="https://www.weatherapi.com/" className="underline">
+              WeatherAPI.com
+            </a>
+          </div>
+        )}
         <RiskLegend headingId="map-risk-title" compact />
         {children}
       </section>

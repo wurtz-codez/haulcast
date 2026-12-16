@@ -58,6 +58,79 @@ const sizes = [
   [390, 844],
   [360, 800],
 ]
+
+test('loads live weather tiles with corridor risk disabled', async ({
+  page,
+}) => {
+  test.skip(
+    process.env.E2E_DJANGO !== 'true' && process.env.E2E_PREVIEW !== 'true',
+    'Uses a Django fixture response with live weather enabled in the UI',
+  )
+  await page.clock.setFixedTime(new Date('2026-12-20T00:00:00Z'))
+  await localMap(page)
+  await page.route('**/api/v1/trips/plan/', async (route) => {
+    const response = await route.fetch()
+    const trip: TripResponse = await response.json()
+    await route.fulfill({
+      response,
+      json: { ...trip, routing_provider: 'tomtom', heatmap_available: false },
+    })
+  })
+  let windAvailable = false
+  await page.route('https://weathermaps.weatherapi.com/**', async (route) => {
+    const unavailable =
+      route.request().url().includes('/wind/') && !windAvailable
+    await route.fulfill({
+      status: unavailable ? 503 : 200,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNQaHj/HwAE4gKPKXpksgAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    })
+  })
+  const riskRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/heatmap/')) riskRequests.push(request.url())
+  })
+  await page.goto('/')
+  await page.getByLabel('Starting point').fill('Chi')
+  await page.getByRole('option', { name: 'Chicago, Illinois, US' }).click()
+  await page
+    .getByRole('combobox', { name: 'Destination', exact: true })
+    .fill('Dal')
+  await page.getByRole('option', { name: 'Dallas, Texas, US' }).click()
+  await page.getByLabel('Departure date and time').fill('2026-12-20T08:30')
+  await page.getByLabel('Cargo weight (lb)').fill('35000')
+  const precipitation = page.waitForResponse((response) =>
+    response.url().includes('/precip/tiles/2026122014/'),
+  )
+  await submit(page)
+  expect((await precipitation).ok()).toBe(true)
+  await expect(page.getByLabel('Overlay layer')).toHaveValue('precip')
+  await page.getByLabel('Overlay layer').selectOption('wind')
+  const forecast = page.getByRole('region', { name: 'Weather forecast' })
+  await expect(forecast.getByRole('status')).toContainText(
+    'Live weather tiles unavailable',
+  )
+  expect(await page.getByText('Some map tiles are unavailable.').count()).toBe(
+    0,
+  )
+  windAvailable = true
+  const wind = page.waitForResponse(
+    (response) =>
+      response.url().includes('/wind/tiles/2026122015/') && response.ok(),
+  )
+  await page.getByRole('button', { name: 'Next hour' }).click()
+  await wind
+  await expect(page.getByLabel('Forecast hour')).toHaveValue('1')
+  await expect(
+    page.getByText('Live weather tiles unavailable.', { exact: false }),
+  ).toHaveCount(0)
+  expect(riskRequests).toEqual([])
+})
+
 for (const [width, height] of sizes) {
   const mobile = width < 768
   test.describe(`${width}×${height}`, () => {
@@ -125,7 +198,7 @@ for (const [width, height] of sizes) {
         [
           document.documentElement,
           ...document.querySelectorAll(
-            'aside,#mobile-planner-panel,[aria-label="Corridor forecast"]',
+            'aside,#mobile-planner-panel,[aria-label="Weather forecast"]',
           ),
         ]
           .filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1)
@@ -134,7 +207,7 @@ for (const [width, height] of sizes) {
       expect(overflow).toEqual([])
       const boxes = await page
         .locator(
-          '[aria-label="Corridor forecast"],[aria-label^="Select I-"],[aria-label^="Origin ·"],[aria-label^="Destination ·"],.maplibregl-ctrl-group,.maplibregl-ctrl-attrib',
+          '[aria-label="Weather forecast"],[aria-label^="Select I-"],[aria-label^="Origin ·"],[aria-label^="Destination ·"],.maplibregl-ctrl-group,.maplibregl-ctrl-attrib',
         )
         .evaluateAll((nodes) =>
           nodes.map((n) => n.getBoundingClientRect().toJSON()),

@@ -79,6 +79,8 @@ The Vite app lives at the repository root. See the [backend setup](backend/READM
 
 ## Deployment and assessment
 
+Live trips show precipitation and wind speed on the forecast timeline using [WeatherAPI.com map tiles](https://www.weatherapi.com/docs/weather-maps/). Both layers work with the corridor heatmap flag off and require no API key. They show regional weather at the selected hour. Route colors show truck risk at checkpoint arrival. Trips with an available corridor risk grid also offer **Corridor truck risk** in the layer menu.
+
 Use the [deployment runbook](DEPLOYMENT.md) for the static build, Django service and Redis configuration. The [walkthrough outline](WALKTHROUGH.md) covers the trip, checkpoint and 49-hour fixture forecast demo. Hosted release and recording links are pending.
 
 ## Scope and limitations

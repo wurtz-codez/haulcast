@@ -8,6 +8,13 @@ import { useForecast } from '@/stores/forecast'
 import { useRouteSelection } from '@/stores/route-selection'
 import { ForecastPanel } from './forecast-panel'
 import { gridPolygons } from './grid'
+import { weatherTileUrl } from './weather-tiles'
+
+vi.mock('./live-weather-layer', () => ({
+  LiveWeatherLayer: ({ url, opacity }: { url: string; opacity: number }) => (
+    <div data-testid="live-tiles" data-url={url} data-opacity={opacity} />
+  ),
+}))
 
 vi.mock('./heatmap-layer', () => ({
   HeatmapLayer: ({ risks, opacity }: { risks?: string[]; opacity: number }) => (
@@ -47,7 +54,7 @@ function response(id: string, start: number) {
     },
   }
 }
-function setup() {
+function setup(tripResult = result, tripRequest = request) {
   const client = new QueryClient()
   const view = (id: string) => (
     <QueryClientProvider client={client}>
@@ -56,8 +63,8 @@ function setup() {
         trip={{
           origin,
           destination,
-          request,
-          result: { ...result, trip_id: id },
+          request: tripRequest,
+          result: { ...tripResult, trip_id: id },
         }}
       />
     </QueryClientProvider>
@@ -167,6 +174,51 @@ test('uses server pitch even for a single cell', () => {
     .coordinates
   expect(ring[1][0] - ring[0][0]).toBeCloseTo(0.6)
   expect(ring[2][1] - ring[1][1]).toBeCloseTo(0.4)
+})
+
+test('live trips can display wind and precipitation without a corridor API request', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2027-01-01T00:00:00Z'))
+  const get = vi.spyOn(api, 'get')
+  setup({ ...result, routing_provider: 'tomtom', heatmap_available: false })
+  const layer = () => screen.getByTestId('live-tiles')
+  expect(layer()).toHaveAttribute(
+    'data-url',
+    'https://weathermaps.weatherapi.com/precip/tiles/2027010105/{z}/{x}/{y}.png',
+  )
+  fireEvent.change(screen.getByLabelText('Overlay layer'), {
+    target: { value: 'wind' },
+  })
+  seek(3)
+  expect(layer()).toHaveAttribute(
+    'data-url',
+    'https://weathermaps.weatherapi.com/wind/tiles/2027010108/{z}/{x}/{y}.png',
+  )
+  fireEvent.change(screen.getByLabelText('Opacity'), {
+    target: { value: '25' },
+  })
+  expect(layer()).toHaveAttribute('data-opacity', '25')
+  seek(48)
+  expect(layer()).toHaveAttribute(
+    'data-url',
+    expect.stringContaining('/2027010305/'),
+  )
+  fireEvent.click(button('Weather overlay'))
+  expect(screen.queryByTestId('live-tiles')).toBeNull()
+  expect(get).not.toHaveBeenCalled()
+})
+
+test('weather tile URLs respect the current hour and provider date limit', () => {
+  const now = new Date('2026-12-31T12:30:00Z')
+  expect(
+    weatherTileUrl('wind', new Date('2026-12-31T11:59:00Z'), now),
+  ).toBeUndefined()
+  expect(
+    weatherTileUrl('wind', new Date('2026-12-31T12:00:00Z'), now),
+  ).toContain('/2026123112/')
+  expect(
+    weatherTileUrl('precip', new Date('2027-01-03T00:00:00Z'), now),
+  ).toBeUndefined()
 })
 
 test('rejects shifted grid centers even when cell IDs match', async () => {

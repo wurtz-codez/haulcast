@@ -52,7 +52,8 @@ export default function TripMap({ trip }: { trip: PlannedTrip }) {
   return (
     <>
       <RouteLayer trip={trip} />
-      {trip.result.heatmap_available ? (
+      {trip.result.heatmap_available ||
+      trip.result.routing_provider === 'tomtom' ? (
         <ForecastPanel key={trip.result.trip_id} trip={trip}>
           {credit}
         </ForecastPanel>

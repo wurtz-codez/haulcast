@@ -14,6 +14,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/states/error-state'
+import { weatherSourceId } from '@/features/forecast/weather-tiles'
 
 const TripMap = lazy(() => import('@/features/routes/trip-map'))
 export const MapContainer = memo(function MapContainer({
@@ -74,7 +75,10 @@ export const MapContainer = memo(function MapContainer({
               ? 'https://tiles.openfreemap.org/styles/positron'
               : 'https://tiles.openfreemap.org/styles/liberty'
           }
-          onError={({ target }) => {
+          onError={(event) => {
+            if ('sourceId' in event && event.sourceId === weatherSourceId)
+              return
+            const { target } = event
             if (!target?.getStyle()?.layers?.length) setFailed(true)
             else setTilesFailed(true)
           }}
